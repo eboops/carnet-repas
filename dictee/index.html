@@ -455,7 +455,8 @@ const G_=T(' g',' г');
 /* en portions quand la quantité tombe sur des quarts ou des tiers (0,25 · 0,33 · 1,5…), deux décimales au plus */
 const nf2=v=>(Math.round(v*100)/100).toLocaleString(LOC);
 /* 2/12 : au-delà de 3 portions, seulement un nombre entier ou une moitié (50 g de sucre ne s'affiche plus « 8,33 × morceau ») ; sinon les grammes */
-const qty=(f,g)=>{if(f&&f.portion){const n=g/f.portion,fr=m=>Math.abs(n*m-Math.round(n*m));if(n<3?(fr(4)<.02||fr(3)<.035):fr(2)<.02)return (Math.abs(n-1)<.001?'1 ':nf2(n)+' × ')+pnom(f)+' ('+nf1(g)+G_+')'}return nf1(g)+G_};
+const qty=(f,g)=>{if(f&&f.estim&&f.portion){const n=g/f.portion;return (Math.abs(n-1)<.001?'1 ':nf2(n)+' × ')+pnom(f)}
+  if(f&&f.portion){const n=g/f.portion,fr=m=>Math.abs(n*m-Math.round(n*m));if(n<3?(fr(4)<.02||fr(3)<.035):fr(2)<.02)return (Math.abs(n-1)<.001?'1 ':nf2(n)+' × ')+pnom(f)+' ('+nf1(g)+G_+')'}return nf1(g)+G_};
 const usedMsg=n=>T(`Cette modification sera répercutée dans ${n>1?'les '+n+' repas':'le repas'} où cet aliment est déjà présent.`,`Изменение отразится во всех приёмах пищи с этим продуктом (их: ${n}).`);
 /* nutriments suivis : valeurs, sommes, textes */
 const TR=()=>NKEYS.filter(k=>S.profile.nuts.includes(k));
@@ -482,7 +483,7 @@ function go(v,opts){clearToasts();back.push(view);view=v;Object.assign(state,opt
 function jump(v){
   clearToasts();stopDictee();
   let d=null;
-  if(view==='noter'&&draft&&draft.prep){saveDraft();draft=null}
+  if(view==='noter'&&draft&&draft.prep){saveDraft();draft=null;if(mealAside){pendingDraft=mealAside;mealAside=null}}
   if(view==='noter'&&draft){d=draft.date;if(draft.items.length){pendingDraft=draft;saveDraft()}else clearDraft();draft=null}
   if(v==='repas'){viewDate=d||todayIso();mode='jour'}
   back=['home'];view=v;history.replaceState({v},'');render();window.scrollTo(0,0);
@@ -490,6 +491,8 @@ function jump(v){
 function navBack(fn){afterBack=fn||null;if(back.length)history.back();else doBack()}
 function doBack(){
   clearToasts();stopDictee();
+  /* préparation ouverte depuis Mon repas : le retour rend le repas mis de côté, sur la même page */
+  if(view==='noter'&&draft&&draft.prep&&mealAside){saveDraft();draft=mealAside;mealAside=null;back.pop();render();window.scrollTo(0,0);const f=afterBack;afterBack=null;if(f)f();return}
   if(view==='noter'&&draft&&draft.prep){saveDraft();draft=null}
   if(view==='noter'&&draft){if(draft.items.length){pendingDraft=draft;saveDraft()}else clearDraft();draft=null}
   if(view==='typeEdit')tEdit=null;
@@ -513,7 +516,7 @@ function fitTop(){const t=app.querySelector('.top'),j=t&&t.querySelector('.jumpb
   /* titre sur sa ligne : le bouton ne se réduit que si les deux boutons ne tiennent pas côte à côte */
   j.classList.remove('compact');const b=t.querySelector('[data-back]');
   if(b&&b.offsetTop!==j.offsetTop||t.scrollWidth>t.clientWidth+1)j.classList.add('compact')}
-const top=title=>`<div class="top"><button class="back" data-back aria-label="${T('Retour','Назад')}"><b>‹</b>${back[back.length-1]==='noter'&&draft&&draft.prep?T('Ma préparation','Ma préparation'):VIEWNAME[back[back.length-1]]||VIEWNAME.home}</button>${jumpBtn()}<h1>${title}</h1></div>`;
+const top=title=>`<div class="top"><button class="back" data-back aria-label="${T('Retour','Назад')}"><b>‹</b>${back[back.length-1]==='noter'&&draft&&draft.prep&&view!=='noter'?T('Ma préparation','Ma préparation'):VIEWNAME[back[back.length-1]]||VIEWNAME.home}</button>${jumpBtn()}<h1>${title}</h1></div>`;
 function bind(){app.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>navBack());app.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>jump(b.dataset.jump));fitTop()}
 function overlay(cls,html){const bg=document.createElement('div');bg.className='sheet-bg'+(cls?' '+cls:'');bg.innerHTML=html;document.body.appendChild(bg);bg.onclick=e=>{if(e.target===bg)bg.remove()};return bg}
 function ask(title,text,buttons){
@@ -683,6 +686,7 @@ function home(){
 
 /* ================= NOTER UN REPAS ================= */
 let draft=null; /* {editId,date,time,items} */
+let mealAside=null; /* repas mis de côté pendant « Créer une nouvelle préparation » (2/12) */
 let pendingDraft=null,noterSel={ctx:'noter',v:'toutes',search:false,q:''};
 let lastDraftRaw=store.get(KEY+'.draft');
 /* « Ma préparation » (étape 5, 2/12) : même page de dictée, lignes gardées à part (clé .prep) ; le repas en cours (clé .draft) n'est jamais touché */
@@ -747,7 +751,7 @@ function addToDraft(foodId,g){const ex=draft.items.find(l=>l.foodId===foodId);if
    Ligne à compléter dans un repas : {foodId:null, g (ou null), pend:{nom, dit, q, cuit}} ; elle compte pour 0 dans les totaux. */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const cap=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
-const itemNom=l=>{const f=food(l.foodId);return f?f.nom:l.pend?cap(l.pend.nom):'?'};
+const itemNom=l=>{const f=food(l.foodId);return f?(f.estim?'≈ ':'')+f.nom:l.pend?cap(l.pend.nom):'?'};
 const itemQty=l=>{const f=food(l.foodId);return f?qty(f,l.g):l.g?nf1(l.g)+G_:(l.pend&&l.pend.q)||''};
 const pendN=items=>items.filter(isPend).length;
 const pendTxt=n=>T(n>1?n+' aliments à compléter':'1 aliment à compléter',n>1?n+' aliments à compléter':'1 aliment à compléter');
@@ -943,6 +947,7 @@ function pendSheet(i){
     <div class="list" style="margin-top:12px">
       <div class="row one"><div class="main" data-pa="d"><span class="name">${T('Dicter à nouveau','Dicter à nouveau')}</span></div></div>
       <div class="row one"><div class="main" data-pa="c"><span class="name">${T('Créer cet aliment d\'après l\'emballage','Créer cet aliment d\'après l\'emballage')}</span></div></div>
+      <div class="row one"><div class="main" data-pa="e"><span class="name">${T('Estimer un plat','Estimer un plat')}</span></div></div>
       <div class="row one"><div class="main" data-pa="t"><span class="name">${T('Taper au clavier','Taper au clavier')}</span></div></div></div></div>`);
   const inp=bg.querySelector('#cqq'),box=bg.querySelector('#cqr');let res=[];
   const draw=()=>{res=cqSearch(inp.value);
@@ -952,7 +957,33 @@ function pendSheet(i){
     box.querySelectorAll('[data-cq]').forEach(x=>x.onclick=()=>{bg.remove();fromCiqual(res[+x.dataset.cq],i)})};
   let tm=null;inp.oninput=()=>{clearTimeout(tm);tm=setTimeout(draw,150)};draw();
   bg.querySelectorAll('[data-pa]').forEach(x=>x.onclick=()=>{bg.remove();const a=x.dataset.pa;
-    if(a==='d')dictate(i);else if(a==='t')typeLine(i);else go('fiche',{editFood:null,returnTo:'noter',presetCat:null,prefill:l.pend.nom,fromPend:i})});
+    if(a==='d')dictate(i);else if(a==='t')typeLine(i);else if(a==='e'){/* nom avec ses majuscules d'origine (« Le Relais ») quand la phrase dite le contient */
+      const dt=l.pend.dit||'',k=dt.toLowerCase().indexOf(l.pend.nom.toLowerCase());estimSheet(cap(k>=0?dt.substr(k,l.pend.nom.length):l.pend.nom),i)}else go('fiche',{editFood:null,returnTo:'noter',presetCat:null,prefill:l.pend.nom,fromPend:i})});
+}
+/* « Estimer un plat » (2/12, responsable) : plat au restaurant, recette inconnue ; on donne le nom, les calories et les protéines estimées du plat entier.
+   Il entre dans la base comme un aliment marqué estim, portion « plat » de 100 g (valeurs pour 100 g = valeurs du plat) ; « ≈ » devant son nom partout.
+   idx : la ligne à compléter qu'il remplace, ou null (nouvelle ligne, depuis « Ou bien ») */
+/* fe : plat estimé à corriger (crayon d'une ligne, Mes aliments) ; after : redessin une fois corrigé */
+function estimSheet(nom0,idx,fe,after){
+  const vv=v=>v==null?'':String(v).replace('.',',');
+  const bg=overlay('',`<div class="sheet"><h3>${T('Estimer un plat','Estimer un plat')}</h3>
+    <label for="en">${T('Nom','Название')}</label><input id="en" value="${esc(fe?fe.nom:nom0||'')}" autocomplete="off" maxlength="60">
+    <label for="ek">${T('Calories estimées','Calories estimées')}</label><input id="ek" inputmode="decimal" autocomplete="off" value="${fe?vv(fe.kcal):''}">
+    <label for="ep">${T('Protéines estimées (facultatif)','Protéines estimées (facultatif)')}</label><input id="ep" inputmode="decimal" autocomplete="off" value="${fe?vv(fe.prot):''}">
+    <div class="grid2" style="margin-top:14px"><button class="btn ghost" id="ex">${T('Annuler','Отмена')}</button><button class="btn" id="eo">${T('Valider','OK')}</button></div></div>`);
+  const $b=s=>bg.querySelector(s),num=s=>{const v=parseFloat(String(s).replace(',','.').replace(/[^\d.]/g,''));return isFinite(v)?v:null};
+  setTimeout(()=>$b(nom0||fe?'#ek':'#en').focus(),30);
+  $b('#ex').onclick=()=>bg.remove();
+  $b('#eo').onclick=()=>{const nom=$b('#en').value.trim(),k=num($b('#ek').value),p=num($b('#ep').value);
+    if(!nom){toast(T('Indiquez un nom.','Введите название.'));$b('#en').focus();return}
+    if(S.foods.some(x=>norm(x.nom)===norm(nom)&&x!==fe)){toast(T('Un aliment porte déjà ce nom.','Продукт с таким названием уже есть.'));return}
+    if(k==null){toast(T('Indiquez les calories.','Укажите калории.'));$b('#ek').focus();return}
+    bg.remove();
+    if(fe){Object.assign(fe,{nom,kcal:k,prot:p});save();toast(T('Fiche enregistrée.','Сохранено.'));if(after)after();return}
+    const f={id:uid(),nom,cat:null,kcal:k,prot:p,n:{},portion:100,portionNom:T('plat','plat'),estim:true};
+    S.foods.push(f);save();
+    const it={foodId:f.id,g:100};if(idx!=null&&draft.items[idx]&&isPend(draft.items[idx])&&keyOf(draft.items[idx].pend.nom)!==keyOf(nom))it.dit=draft.items[idx].pend.nom;
+    setLine(idx,it);toast(T('« '+nom+' » ajouté à vos aliments.','« '+nom+' » ajouté à vos aliments.'))};
 }
 /* l'aliment choisi entre dans la base de l'utilisateur sous le nom dit (« Boule blanche »), avec les valeurs de Ciqual ; la ligne devient cet aliment */
 function fromCiqual(r,i){
@@ -986,7 +1017,7 @@ function linesHtml(){
     h+=`<div class="row dl ${pd||noq?'todo':'ok'}${d.flash==='L'+i?' flash':''}"><div class="main" data-dn="${i}"><div class="name">${esc(itemNom(l))}</div>
       <div class="vals">${pd?'<b>'+T('Aliment absent de la base : à compléter','Aliment absent de la base : à compléter')+'</b>':noq?'<b>'+T('Quantité ?','Quantité ?')+'</b>':[nf(val(l).k)+' '+KCAL,nl].filter(Boolean).join(' · ')}</div></div>
       <button class="qbox" data-dq="${i}">${esc(l.g!=null?(f?qty(f,l.g):nf1(l.g)+G_):pd&&l.pend.q?l.pend.q:'?')}</button>
-      <span class="st">${pd||noq?'':'✓'}</span><button class="ico del" data-dx="${i}" aria-label="${T('Retirer','Убрать')}">${ic.x}</button></div>`});
+      <span class="st">${pd||noq?'':'✓'}</span>${f?`<button class="ico" data-de="${i}" aria-label="${T('Corriger la fiche','Corriger la fiche')}">${ic.pen}</button>`:''}<button class="ico del" data-dx="${i}" aria-label="${T('Retirer','Убрать')}">${ic.x}</button></div>`});
   if(L&&L.idx==null)h+=lis(L.text);
   /* lignes vides : au moins trois en tout, et toujours une de libre */
   const n=d.items.length+(L&&L.idx==null?1:0),e=Math.max(1,3-n);
@@ -1005,9 +1036,15 @@ function wireLines(el){
   el.querySelectorAll('[data-dnew]').forEach(n=>press(n,()=>dictate(null),null));
   el.querySelectorAll('[data-dq]').forEach(b=>b.onclick=()=>{stopDictee();qtyLine(+b.dataset.dq)});
   el.querySelectorAll('[data-dx]').forEach(b=>b.onclick=()=>{stopDictee();draft.items.splice(+b.dataset.dx,1);saveDraft();fillNoterList();drawBasket()});
+  /* crayon (2/12, responsable) : la fiche de l'aliment s'ouvre sans quitter le repas ni la préparation ; un raccourci entre d'abord dans la base */
+  el.querySelectorAll('[data-de]').forEach(b=>b.onclick=()=>{stopDictee();const l=draft.items[+b.dataset.de];if(!l||!food(l.foodId))return;
+    if(food(l.foodId).estim)return estimSheet(null,null,food(l.foodId),()=>{fillNoterList();drawBasket()});adoptRc([l]);
+    go('fiche',{editFood:l.foodId,returnTo:'noter',presetCat:null,prefill:null,fromPend:null})});
 }
 function noter(){
   const d=draft;if(!d){view='home';back=[];home();return}
+  /* un aliment supprimé depuis sa fiche (crayon d'une ligne) disparaît aussi des lignes */
+  if(d.items.some(l=>!isPend(l)&&!food(l.foodId))){d.items=d.items.filter(l=>isPend(l)||food(l.foodId));saveDraft()}
   app.className='full';
   app.innerHTML=top(d.prep?T('Ma préparation','Ma préparation'):d.editId?T('Modifier le repas','Изменить приём пищи'):T('Mon repas','Мой приём пищи'))+`
   ${d.prep?'':d.editId?`<div class="banner">${T('Modification du repas '+(d.time?'de '+fmtT(d.time):'sans heure')+', '+longDate(d.date).toLowerCase(),'Изменение приёма пищи '+fmtT(d.time)+', '+dayMonth(d.date))}</div>`:d.date!==todayIso()?`<div class="banner">${T('Ce repas sera noté au '+longDate(d.date).toLowerCase(),'Приём пищи будет записан на '+dayMonth(d.date))}</div>`:''}
@@ -1041,8 +1078,11 @@ function fillNoterList(){
     const past=S.meals.filter(m=>m.id!==draft.editId);
     /* deuxième prototype : à la racine, les lignes à dicter, puis Repas types et Utiliser un repas précédent ; plus de « Mes aliments » ni de « + Nouvel aliment » */
     if(v==='root'){h+=linesHtml();
-      if(!draft.prep&&(S.models.length||past.length))h+=`<div class="row sep">${T('Ou bien','Или')}</div>`;
-      if(!draft.prep&&S.models.length)h+=row('types',T('Repas types','Типовые приёмы пищи'),S.models.length,1);if(!draft.prep&&past.length)h+=`<div class="row one nav fx" id="nPast"><div class="main"><span class="name">${T('Utiliser un repas précédent','Использовать прежний приём пищи')}</span></div><span class="kc">›</span></div>`}
+      if(!draft.prep)h+=`<div class="row sep">${T('Ou bien','Или')}</div>`;
+      if(!draft.prep&&S.models.length)h+=row('types',T('Repas types','Типовые приёмы пищи'),S.models.length,1);if(!draft.prep&&past.length)h+=`<div class="row one nav fx" id="nPast"><div class="main"><span class="name">${T('Utiliser un repas précédent','Использовать прежний приём пищи')}</span></div><span class="kc">›</span></div>`;
+      /* 2/12 (responsable) : créer une préparation sans quitter le repas ; enregistrée, elle s'ajoute au repas (ou complète la ligne qui porte son nom) */
+      if(!draft.prep)h+=`<div class="row one nav fx" id="nNewPrep"><div class="main"><span class="name">${T('Créer une nouvelle préparation','Créer une nouvelle préparation')}</span></div><span class="kc">›</span></div>`
+        +`<div class="row one nav fx" id="nEstim"><div class="main"><span class="name">${T('Estimer un plat','Estimer un plat')}</span></div><span class="kc">›</span></div>`}
     else{h+=row('toutes',T('Tous','Все'),act.length,1);
       const np=act.filter(f=>f.recette).length;if(np)h+=row('preps',PREPS,np,1);
       S.cats.forEach(c=>{if(norm(c)===norm(PREPS))return;const n=act.filter(f=>catOf(f)===c).length;if(n)h+=row('c:'+c,c,n)});
@@ -1051,6 +1091,9 @@ function fillNoterList(){
     el.innerHTML=h;
     if(v==='root')wireLines(el);
     el.querySelectorAll('[data-nv]').forEach(r=>r.onclick=()=>{noterSel.v=r.dataset.nv;noter()});
+    const nn=$('#nNewPrep');if(nn)nn.onclick=()=>{stopDictee();saveDraft();mealAside=draft;draft=loadPrep();noterSel={ctx:'noter',v:'root',search:false,q:''};
+      back.push('noter');history.pushState({v:'noter'},'');render();window.scrollTo(0,0)};
+    const ne=$('#nEstim');if(ne)ne.onclick=()=>{stopDictee();estimSheet('',null)};
     const np=$('#nPast');if(np)np.onclick=()=>mealPicker({exclude:draft.editId,title:T('Utiliser un repas précédent','Использовать прежний приём пищи'),hint:T('Touchez un repas : ses aliments s\'ajoutent au repas en cours. Le repas choisi ne change pas.','Нажмите на приём пищи: его продукты добавятся к текущему. Выбранный приём пищи не изменится.'),
       onPick:m=>{m.items.filter(l=>food(l.foodId)).forEach(l=>addToDraft(l.foodId,l.g));draft.flash='*';drawBasket();toast(T('Aliments du repas de '+fmtT(m.time)+' du '+longDate(m.date).toLowerCase()+' ajoutés.','Добавлены продукты: '+fmtT(m.time)+', '+dayMonth(m.date)+'.'))}});
     el.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>go('fiche',{editFood:null,returnTo:'noter',presetCat:null,prefill:null}));
@@ -1075,7 +1118,7 @@ function drawBasket(){
      <div class="grid2" style="grid-template-columns:1fr 2fr"><button class="btn ghost" id="cancelD">${T('Annuler','Отмена')}</button><button class="btn" id="saveMeal" ${d.items.length&&!(P&&np)?'':'disabled'}>${T('Enregistrer','Сохранить')}</button></div>`;
     /* Annuler (2/12) : sans ligne, retour au menu Noter ; avec des lignes, confirmation, puis les lignes sont effacées (repas déjà enregistré : il ne change pas) */
     $('#cancelD').onclick=()=>{stopDictee();
-      const quit=()=>{if(P){d.items=[];saveDraft()}else clearDraft();draft=null;back=['home'];view='menu';history.replaceState({v:'menu'},'');render();window.scrollTo(0,0)};
+      const quit=()=>{if(P&&mealAside){d.items=[];saveDraft();navBack();return}if(P){d.items=[];saveDraft()}else clearDraft();draft=null;back=['home'];view='menu';history.replaceState({v:'menu'},'');render();window.scrollTo(0,0)};
       if(!d.items.length)return quit();
       ask(P?T('Abandonner cette préparation ?','Abandonner cette préparation ?'):T('Abandonner ce repas ?','Abandonner ce repas ?'),'',[
         {label:T('L\'abandonner','Отказаться'),cls:'warn',fn:quit},{label:T('Continuer','Continuer'),cls:'ghost'}])};
@@ -1171,7 +1214,7 @@ function aliments(){
   bind();
   $('#newF').onclick=()=>go('fiche',{editFood:null,returnTo:'aliments',presetCat:alimSel.v.startsWith('c:')&&alimSel.v!=='c:'+NOCAT?alimSel.v.slice(2):null,prefill:null});
   const fill=()=>{const el=$('#res');el.innerHTML=renderList(alimSel,alimSel.search?alimSel.q:'');
-    el.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>go('fiche',{editFood:b.dataset.f,returnTo:'aliments'}));
+    el.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const f=food(b.dataset.f);if(f&&f.estim)return estimSheet(null,null,f,fill);go('fiche',{editFood:b.dataset.f,returnTo:'aliments'})});
     el.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>go('fiche',{editFood:null,returnTo:'aliments',presetCat:b.dataset.new||null,prefill:alimSel.search?alimSel.q.trim():null}));
     /* repas types : toucher un repas type ouvre sa modification ; « + Nouveau repas type » en crée un */
     el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{tEdit=null;go('typeEdit',{typeId:b.dataset.m})});
@@ -1272,7 +1315,12 @@ function fiche(){
       const fp=state.fromPend;state.fromPend=null;
       const fdp=!f&&fd.isPrep&&state.fromDraftPrep;state.fromDraftPrep=false;
       /* préparation dictée enregistrée : ses lignes sont effacées et l'on revient au menu Noter */
-      if(state.returnTo==='noter'&&fdp){navBack(()=>{if(draft&&draft.prep){draft.items=[];saveDraft();draft=null;back=['home'];view='menu';history.replaceState({v:'menu'},'');render();window.scrollTo(0,0)}toast(T('« '+nom+' » créé.','«'+nom+'» создан.'))})}
+      if(state.returnTo==='noter'&&fdp){navBack(()=>{if(draft&&draft.prep){draft.items=[];saveDraft();
+        /* ouverte depuis Mon repas : retour au repas, la préparation s'y ajoute (ou complète la ligne qui porte son nom), quantité demandée */
+        if(mealAside){navBack(()=>{toast(T('« '+nom+' » créé.','«'+nom+'» создан.'));if(!draft||draft.prep)return;let i=draft.items.findIndex(l=>l.foodId===id);
+          if(i<0){draft.items.push({foodId:id,g:null});i=draft.items.length-1;saveDraft();fillNoterList();drawBasket()}
+          if(draft.items[i].g==null)qtyLine(i)});return}
+        draft=null;back=['home'];view='menu';history.replaceState({v:'menu'},'');render();window.scrollTo(0,0)}toast(T('« '+nom+' » créé.','«'+nom+'» создан.'))})}
       else if(state.returnTo==='noter'&&fp!=null){navBack(()=>{if(!draft)return;toast(T('« '+nom+' » créé.','«'+nom+'» создан.'));
         const l=draft.items[fp];
         if(isPend(l)){const p=parseLine(l.pend.dit||l.pend.nom),q=gramsFor(food(id),p),it={foodId:id,g:q.g!=null?q.g:l.g!=null?l.g:null};if(keyOf(l.pend.nom)!==keyOf(nom))it.dit=l.pend.nom;draft.items[fp]=it;saveDraft();fillNoterList();drawBasket()}
