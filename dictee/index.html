@@ -455,7 +455,7 @@ const G_=T(' g',' г');
 /* en portions quand la quantité tombe sur des quarts ou des tiers (0,25 · 0,33 · 1,5…), deux décimales au plus */
 const nf2=v=>(Math.round(v*100)/100).toLocaleString(LOC);
 /* 2/12 : au-delà de 3 portions, seulement un nombre entier ou une moitié (50 g de sucre ne s'affiche plus « 8,33 × morceau ») ; sinon les grammes */
-const qty=(f,g)=>{if(f&&f.estim&&f.portion){const n=g/f.portion;return (Math.abs(n-1)<.001?'1 ':nf2(n)+' × ')+pnom(f)}
+const qty=(f,g)=>{if(f&&f.estim&&f.portion){const n=g/f.portion;return Math.abs(n-1)<.001?'':nf2(n)+' × '+pnom(f)}
   if(f&&f.portion){const n=g/f.portion,fr=m=>Math.abs(n*m-Math.round(n*m));if(n<3?(fr(4)<.02||fr(3)<.035):fr(2)<.02)return (Math.abs(n-1)<.001?'1 ':nf2(n)+' × ')+pnom(f)+' ('+nf1(g)+G_+')'}return nf1(g)+G_};
 const usedMsg=n=>T(`Cette modification sera répercutée dans ${n>1?'les '+n+' repas':'le repas'} où cet aliment est déjà présent.`,`Изменение отразится во всех приёмах пищи с этим продуктом (их: ${n}).`);
 /* nutriments suivis : valeurs, sommes, textes */
@@ -947,7 +947,7 @@ function pendSheet(i){
     <div class="list" style="margin-top:12px">
       <div class="row one"><div class="main" data-pa="d"><span class="name">${T('Dicter à nouveau','Dicter à nouveau')}</span></div></div>
       <div class="row one"><div class="main" data-pa="c"><span class="name">${T('Créer cet aliment d\'après l\'emballage','Créer cet aliment d\'après l\'emballage')}</span></div></div>
-      <div class="row one"><div class="main" data-pa="e"><span class="name">${T('Estimer un plat','Estimer un plat')}</span></div></div>
+      <div class="row one"><div class="main" data-pa="e"><span class="name">${T('Estimer un plat ou un repas','Estimer un plat ou un repas')}</span></div></div>
       <div class="row one"><div class="main" data-pa="t"><span class="name">${T('Taper au clavier','Taper au clavier')}</span></div></div></div></div>`);
   const inp=bg.querySelector('#cqq'),box=bg.querySelector('#cqr');let res=[];
   const draw=()=>{res=cqSearch(inp.value);
@@ -966,7 +966,7 @@ function pendSheet(i){
 /* fe : plat estimé à corriger (crayon d'une ligne, Mes aliments) ; after : redessin une fois corrigé */
 function estimSheet(nom0,idx,fe,after){
   const vv=v=>v==null?'':String(v).replace('.',',');
-  const bg=overlay('',`<div class="sheet"><h3>${T('Estimer un plat','Estimer un plat')}</h3>
+  const bg=overlay('',`<div class="sheet"><h3>${T('Estimer un plat ou un repas','Estimer un plat ou un repas')}</h3>
     <label for="en">${T('Nom','Название')}</label><input id="en" value="${esc(fe?fe.nom:nom0||'')}" autocomplete="off" maxlength="60">
     <label for="ek">${T('Calories estimées','Calories estimées')}</label><input id="ek" inputmode="decimal" autocomplete="off" value="${fe?vv(fe.kcal):''}">
     <label for="ep">${T('Protéines estimées (facultatif)','Protéines estimées (facultatif)')}</label><input id="ep" inputmode="decimal" autocomplete="off" value="${fe?vv(fe.prot):''}">
@@ -1016,7 +1016,7 @@ function linesHtml(){
     const f=food(l.foodId),pd=isPend(l),noq=!!f&&l.g==null,nl=f&&l.g!=null?nlineL(f,l.g):'';
     h+=`<div class="row dl ${pd||noq?'todo':'ok'}${d.flash==='L'+i?' flash':''}"><div class="main" data-dn="${i}"><div class="name">${esc(itemNom(l))}</div>
       <div class="vals">${pd?'<b>'+T('Aliment absent de la base : à compléter','Aliment absent de la base : à compléter')+'</b>':noq?'<b>'+T('Quantité ?','Quantité ?')+'</b>':[nf(val(l).k)+' '+KCAL,nl].filter(Boolean).join(' · ')}</div></div>
-      <button class="qbox" data-dq="${i}">${esc(l.g!=null?(f?qty(f,l.g):nf1(l.g)+G_):pd&&l.pend.q?l.pend.q:'?')}</button>
+      <button class="qbox" data-dq="${i}">${esc(l.g!=null?(f?qty(f,l.g)||'1':nf1(l.g)+G_):pd&&l.pend.q?l.pend.q:'?')}</button>
       <span class="st">${pd||noq?'':'✓'}</span>${f?`<button class="ico" data-de="${i}" aria-label="${T('Corriger la fiche','Corriger la fiche')}">${ic.pen}</button>`:''}<button class="ico del" data-dx="${i}" aria-label="${T('Retirer','Убрать')}">${ic.x}</button></div>`});
   if(L&&L.idx==null)h+=lis(L.text);
   /* lignes vides : au moins trois en tout, et toujours une de libre */
@@ -1082,7 +1082,7 @@ function fillNoterList(){
       if(!draft.prep&&S.models.length)h+=row('types',T('Repas types','Типовые приёмы пищи'),S.models.length,1);if(!draft.prep&&past.length)h+=`<div class="row one nav fx" id="nPast"><div class="main"><span class="name">${T('Utiliser un repas précédent','Использовать прежний приём пищи')}</span></div><span class="kc">›</span></div>`;
       /* 2/12 (responsable) : créer une préparation sans quitter le repas ; enregistrée, elle s'ajoute au repas (ou complète la ligne qui porte son nom) */
       if(!draft.prep)h+=`<div class="row one nav fx" id="nNewPrep"><div class="main"><span class="name">${T('Créer une nouvelle préparation','Créer une nouvelle préparation')}</span></div><span class="kc">›</span></div>`
-        +`<div class="row one nav fx" id="nEstim"><div class="main"><span class="name">${T('Estimer un plat','Estimer un plat')}</span></div><span class="kc">›</span></div>`}
+        +`<div class="row one nav fx" id="nEstim"><div class="main"><span class="name">${T('Estimer un plat ou un repas','Estimer un plat ou un repas')}</span></div><span class="kc">›</span></div>`}
     else{h+=row('toutes',T('Tous','Все'),act.length,1);
       const np=act.filter(f=>f.recette).length;if(np)h+=row('preps',PREPS,np,1);
       S.cats.forEach(c=>{if(norm(c)===norm(PREPS))return;const n=act.filter(f=>catOf(f)===c).length;if(n)h+=row('c:'+c,c,n)});
@@ -1188,7 +1188,7 @@ function mealPicker(opts){
       <div class="daynav" style="margin-top:8px"><button id="mpp" aria-label="${T('Jour précédent','Предыдущий день')}" ${i?'':'disabled'}>‹</button><label class="pickdate">${longDate(day)} ${ic.cal}<input type="date" id="mpd" value="${day}" max="${todayIso()}" aria-label="${T('Choisir une date','Выбрать дату')}"></label><button id="mpn" aria-label="${T('Jour suivant','Следующий день')}" ${i<dates.length-1?'':'disabled'}>›</button></div>
       <p class="muted" style="margin:0">${opts.hint}</p>
       <div class="scroll">${ms.map(m=>`<div class="meal" data-pm="${m.id}" style="cursor:pointer"><div class="meal-h"><div class="t">${fmtT(m.time)} <span>· ${nf(sum(m.items).k)} ${KCAL}</span></div></div>
-        <div class="row" style="display:block"><div class="vals">${m.items.map(l=>esc(itemNom(l))+' '+esc(itemQty(l))+(isPend(l)?T(' (à compléter)',' (à compléter)'):'')).join(' ; ')}</div></div></div>`).join('')}</div>`;
+        <div class="row" style="display:block"><div class="vals">${m.items.map(l=>esc((itemNom(l)+' '+itemQty(l)).trim())+(isPend(l)?T(' (à compléter)',' (à compléter)'):'')).join(' ; ')}</div></div></div>`).join('')}</div>`;
     sh.querySelector('#mpx').onclick=()=>bg.remove();
     sh.querySelector('#mpp').onclick=()=>{if(i>0){i--;draw()}};
     sh.querySelector('#mpn').onclick=()=>{if(i<dates.length-1){i++;draw()}};
@@ -1473,7 +1473,7 @@ function dayBody(){
     if(x.w)return `<div class="evt"><div class="t"><b>${fmtT(x.w.time)} · ${T('Poids','Вес')}</b>${SEP}${nf1(x.w.kg)} ${KG}</div><button class="ico" data-ew="${x.w.id}" aria-label="${T('Modifier','Изменить')}">${ic.pen}</button><button class="ico del" data-dw="${x.w.id}" aria-label="${T('Supprimer','Удалить')}">${ic.del}</button></div>`;
     const m=x.m,s=sum(m.items),nl=TR().map(k=>sumTxt(m.items,k)).join(' · ');return `<div class="meal"><div class="meal-h"><div class="t">${fmtT(m.time)} <span>· ${nf(s.k)}${pendN(m.items)?'*':''} ${KCAL}${nl?' · '+nl:''}</span></div>
     <button class="ico" data-ed="${m.id}" aria-label="${T('Modifier','Изменить')}">${ic.pen}</button><button class="ico del" data-dl="${m.id}" aria-label="${T('Supprimer','Удалить')}">${ic.del}</button></div>
-    ${m.items.map(l=>`<div class="row"><div class="main" style="cursor:default">${esc(itemNom(l))}</div><div class="vals">${isPend(l)?(itemQty(l)?esc(itemQty(l))+' · ':'')+'<b style="color:var(--warn)">'+T('à compléter','à compléter')+'</b>':esc(itemQty(l))+' · '+nf(val(l).k)+' '+KCAL}</div></div>`).join('')}</div>`}).join('')
+    ${m.items.map(l=>`<div class="row"><div class="main" style="cursor:default">${esc(itemNom(l))}</div><div class="vals">${isPend(l)?(itemQty(l)?esc(itemQty(l))+' · ':'')+'<b style="color:var(--warn)">'+T('à compléter','à compléter')+'</b>':[esc(itemQty(l)),nf(val(l).k)+' '+KCAL].filter(Boolean).join(' · ')}</div></div>`).join('')}</div>`}).join('')
    :'<p class="muted">'+T('Rien de noté ce jour-là.','В этот день записей нет.')+'</p>')+
   `<p class="muted" style="text-align:center">${T('Pour ajouter : Noter, en haut (la date se change dans Mon repas).','Чтобы добавить: «Записать» вверху (дату можно изменить в «Мой приём пищи»).')}</p>`;
   app.querySelectorAll('[data-ew]').forEach(b=>b.onclick=()=>editWeight(S.weights.find(z=>z.id===b.dataset.ew),repas));
@@ -1519,7 +1519,7 @@ function typeEdit(){
   const its=tEdit.items.filter(l=>food(l.foodId)),s=sum(its);
   app.innerHTML=top(src?T('Modifier le repas type','Изменить типовое меню'):T('Nouveau repas type','Новое типовое меню'))+`
    <div class="card"><label for="tn" style="margin-top:0">${T('Nom','Название')}</label><input id="tn" value="${esc(tEdit.nom)}" maxlength="40" autocomplete="off" placeholder="${T('Par exemple : Petit déjeuner','Например: Завтрак')}"></div>
-   <div class="list">${its.length?its.map(l=>{const f=food(l.foodId),i=tEdit.items.indexOf(l);return `<div class="row"><div class="main" data-q="${i}" style="cursor:pointer"><div class="name">${esc(f.nom)}</div><div class="vals">${qty(f,l.g)} · ${nf(val(l).k)} ${KCAL}${TR().map(k=>{const v=nget(f,k);return v==null?'':' · '+nv(k,v*l.g/100)+' '+NUTS[k].unit+' '+NUTS[k].short}).join('')}</div></div><button class="ico del" data-x="${i}" aria-label="${T('Retirer','Убрать')}">${ic.del}</button></div>`}).join(''):'<div class="row muted">'+T('Aucun aliment pour l\'instant.','Продуктов пока нет.')+'</div>'}</div>
+   <div class="list">${its.length?its.map(l=>{const f=food(l.foodId),i=tEdit.items.indexOf(l);return `<div class="row"><div class="main" data-q="${i}" style="cursor:pointer"><div class="name">${esc(f.nom)}</div><div class="vals">${[qty(f,l.g),nf(val(l).k)+' '+KCAL].filter(Boolean).join(' · ')}${TR().map(k=>{const v=nget(f,k);return v==null?'':' · '+nv(k,v*l.g/100)+' '+NUTS[k].unit+' '+NUTS[k].short}).join('')}</div></div><button class="ico del" data-x="${i}" aria-label="${T('Retirer','Убрать')}">${ic.del}</button></div>`}).join(''):'<div class="row muted">'+T('Aucun aliment pour l\'instant.','Продуктов пока нет.')+'</div>'}</div>
    <button class="btn ghost wide" id="tAdd" style="margin-top:10px">${T('+ Ajouter un aliment','+ Добавить продукт')}</button>
    ${its.length?`<div class="tot"><span class="k">${nf(s.k)} ${KCAL}</span>${TR().map(k=>`<span style="color:var(--${k})">${sumTxt(its,k)}</span>`).join('')}</div>`:''}
    <p class="muted">${T('Touchez un aliment pour changer sa quantité. Vos repas déjà notés ne changent pas.','Нажмите на продукт, чтобы изменить количество. Уже записанные приёмы пищи не изменятся.')}</p>
@@ -1583,7 +1583,7 @@ function analyseText(){
       if(x.w){L.push(`  ${x.w.time?fmtT(x.w.time):NOTIME}${SEP}${T('pesée','взвешивание')}, ${nf1(x.w.kg)} ${KG}`);return}
       if(x.e){L.push(`  ${x.e.time?fmtT(x.e.time):NOTIME}${SEP}${x.e.kind==='note'?T('note : ','заметка: ')+x.e.text:EVT[x.e.kind].toLowerCase()}`);return}
       const m=x.m,s=sum(m.items);
-      L.push(`  ${m.time?fmtT(m.time):NOTIME} (${[nf(s.k)+' '+KCAL,...nl(m.items)].join(', ')})${SEP}`+m.items.map(l=>itemNom(l)+' '+itemQty(l)+(isPend(l)?T(' (valeurs non connues)',' (значения неизвестны)'):'')).join(' ; '))});
+      L.push(`  ${m.time?fmtT(m.time):NOTIME} (${[nf(s.k)+' '+KCAL,...nl(m.items)].join(', ')})${SEP}`+m.items.map(l=>(itemNom(l)+' '+itemQty(l)).trim()+(isPend(l)?T(' (valeurs non connues)',' (значения неизвестны)'):'')).join(' ; '))});
   }
   L.push('');
   const avgs=tr.map(k=>{let v=0;for(let d=a;d<=b;d=addDays(d,1)){const it=ms.filter(m=>m.date===d).flatMap(m=>m.items);if(it.length)v+=sumN(it,k).v}return of(k,n?v/n:0)});
