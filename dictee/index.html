@@ -283,6 +283,7 @@ h1,h2,h3,.btn,.round,.hello .title,.dock button,.alertline{font-family:var(--fd)
 .appcard h3{margin:0 0 4px;font-size:1rem}
 .appcard p{margin:0 0 8px;font-size:.9rem}
 </style>
+<script src="ciqual.js" async></script>
 </head>
 <body>
 <div id="app"></div>
@@ -431,7 +432,7 @@ const rcFood=id=>typeof id==='string'&&id.startsWith('rc')?rcAll().find(f=>f.id=
 const rcTailles=f=>{const k=keyOf(f.nom),r=rcAll().find(x=>x.tailles&&(keyOf(x.nom)===k||x.dits.some(d=>keyOf(d)===k)));return r?r.tailles:null};
 function adoptRc(items){
   items.forEach(l=>{if(!l.foodId||S.foods.some(f=>f.id===l.foodId))return;const r=rcFood(l.foodId);if(!r)return;
-    const c={...r,dits:r.dits.slice(),n:{...r.n},tailles:r.tailles&&{...r.tailles}};if(c.cat&&!S.cats.includes(c.cat))c.cat=null;S.foods.push(c)});
+    const c={...r,dits:r.dits.slice(),n:{...r.n},tailles:r.tailles&&{...r.tailles},ciq:r.id.slice(2).replace(/c$/,'')};if(c.cat&&!S.cats.includes(c.cat))c.cat=null;S.foods.push(c)});
 }
 const food=id=>S.foods.find(f=>f.id===id)||rcFood(id);
 /* deuxième prototype : ligne d'un repas « à compléter » (aliment dicté absent de la base) */
@@ -769,7 +770,8 @@ function parseLine(txt){
         let j=i;while(j<w.length&&/^(a|de|d)$/.test(nw(w[j])))j++;
         const t=nw(w[j]);if(t==='soupe'){i=j+1}else if(t==='cafe'||t==='the'){r.unit='cc';i=j+1}}
       else if(SIZEW[u]){r.size=SIZEW[u];r.unit='u';r.n=n;i++}
-      else if(PORW.has(u)){r.unit='por';r.n=n;i++}
+      /* unité de portion seulement suivie de « de » (« une boule de glace », « deux tranches de pain ») : « une boule blanche » est un nom */
+      else if(PORW.has(u)&&/^(de|d|du|des)$/.test(nw(w[i+1]))){r.unit='por';r.n=n;i++}
       else{r.unit='u';r.n=n}
       r.qtxt=w.slice(0,i).join(' ');w=w.slice(i);
     }else{
@@ -803,24 +805,28 @@ const STOPW=new Set(['de','d','du','des','la','le','l','les','au','aux','a','en'
 const tokn=s=>norm(String(s).replace(/\([^)]*\)/g,' ')).replace(/[’'\-]/g,' ').replace(/[^a-z0-9Ѐ-ӿ ]/g,' ').split(/\s+/)
   .filter(w=>w&&!STOPW.has(w)).map(w=>w==='st'||w==='ste'?'saint':w).map(w=>w.length>3?w.replace(/[sx]$/,''):w).map(w=>w.replace(/(.)\1+/g,'$1')).map(w=>w.length>4?w.replace(/e$/,''):w);
 const keyOf=s=>[...new Set(tokn(s))].sort().join(' ');
-function matchIn(act,k){
+function matchIn(act,k,h){
   const kt=k.split(' ');
   const exact=act.filter(f=>keyOf(f.nom)===k||(f.dits||[]).some(d=>keyOf(d)===k));
   if(exact.length)return {exact,part:[]};
   /* correspondance partielle : on garde les aliments qui partagent le plus de mots avec la dictée
      (« confiture de poire St Mamet » → « Confiture de poire », pas « Poire » ; « pain » → « Pain au levain » et « Pain de mie », au choix) ;
      « cuit » doit figurer des deux côtés ou d'aucun (« riz cuit » ne prend pas « Riz », « riz » ne prend pas « Riz cuit ») */
+  /* le premier mot (le nom principal) de chacun doit figurer dans l'autre : « compote de pommes » ne prend pas « Pomme », « blanche » ne prend pas « Asperge blanche » */
   const kc=kt.includes('cuit');
-  let part=act.map(f=>{const ft=keyOf(f.nom).split(' ');if(!ft[0]||ft.includes('cuit')!==kc)return null;const ok=ft.every(w=>kt.includes(w))||kt.every(w=>ft.includes(w));return ok?{f,s:ft.filter(w=>kt.includes(w)).length}:null}).filter(Boolean);
+  let part=act.map(f=>{const ft=keyOf(f.nom).split(' ');if(!ft[0]||ft.includes('cuit')!==kc)return null;
+    if(!ft.includes(h)||!kt.includes(tokn(f.nom)[0]))return null;
+    const ok=ft.every(w=>kt.includes(w))||kt.every(w=>ft.includes(w));return ok?{f,s:ft.filter(w=>kt.includes(w)).length}:null}).filter(Boolean);
   const best=Math.max(0,...part.map(x=>x.s));part=part.filter(x=>x.s===best).map(x=>x.f);
   return {exact,part};
 }
 /* ordre de recherche : les aliments de l'utilisateur, puis les raccourcis de la dictée (§18, point 17) */
 function findFoods(nom){
   const k=keyOf(nom);if(!k)return {exact:[],part:[]};
-  const u=matchIn(S.foods.filter(f=>!f.arch),k);
+  const h=tokn(nom)[0];
+  const u=matchIn(S.foods.filter(f=>!f.arch),k,h);
   if(u.exact.length)return u;
-  const have=new Set(S.foods.map(f=>f.id)),r=matchIn(rcAll().filter(f=>!have.has(f.id)),k),kt=k.split(' ');
+  const have=new Set(S.foods.map(f=>f.id)),r=matchIn(rcAll().filter(f=>!have.has(f.id)),k,h),kt=k.split(' ');
   /* dictée plus précise que l'aliment de l'utilisateur (« œuf dur » / « Œuf ») et raccourci exact → le raccourci ;
      dictée plus générale (« pain » / « Pain au levain ») → les aliments de l'utilisateur */
   if(r.exact.length&&u.part.every(f=>keyOf(f.nom).split(' ').every(w=>kt.includes(w))))return r;
@@ -893,14 +899,60 @@ function qtyLine(i,guess){
   if(f)qtyPad(f,l.g!=null?l.g:guess!=null?guess:null,done,{okLabel:T('Valider','OK')});
   else numpad({title:esc(cap(l.pend.nom)),sub:T('Aliment à compléter · quantité en grammes','Aliment à compléter · quantité en grammes')+(l.pend.q?' · '+T('dit : ','dit : ')+esc(l.pend.q):''),value:l.g,unit:T('g','г'),okLabel:T('Valider','OK'),done});
 }
-/* ligne à compléter : en étape 2, la compléter = créer l'aliment (valeurs à la main) ; l'envoi à une IA viendra à l'étape 4 */
+/* RECHERCHE DANS LA TABLE CIQUAL ENTIÈRE (étape 4 ; §18, point 17) : fichier ciqual.js, chargé à part (window.CIQUAL).
+   Entrée : [nom Ciqual, catégorie (-1 = aucune), code, kcal, prot., glucides, sucres, sel, fibres, potassium] pour 100 g.
+   Tous les mots dits doivent se retrouver dans le nom (début de mot accepté) ; à défaut, tous sauf un quand on en dit plus de deux.
+   Classement : mots trouvés, premier mot identique, le moins de mots en plus, « cru » quand « cuit » n'est pas dit, nom le plus court. */
+let CQK=null;
+function cqSearch(q){
+  const C=window.CIQUAL;if(!C)return null;
+  const qt=[...new Set(tokn(q))];if(!qt.length)return [];
+  if(!CQK)CQK=C.map(r=>tokn(r[0]));
+  const kc=qt.includes('cuit'),hit=(nt,w)=>nt.some(x=>x===w||(w.length>=4&&x.startsWith(w))||(x.length>=4&&w.startsWith(x)));
+  let res=[];
+  C.forEach((r,i)=>{const nt=CQK[i],s=qt.filter(w=>hit(nt,w)).length;
+    if(s)res.push({r,s,b:nt[0]===qt[0]?1:0,c:!kc&&(nt.includes('cru')||nt.includes('crue'))?1:0,x:nt.length-s,len:r[0].length})});
+  /* tous les mots trouvés (tous sauf un au-delà de deux mots) ; à défaut, les plus proches (« yaourt velouté » → les yaourts) */
+  const full=res.filter(x=>x.s===qt.length||(qt.length>2&&x.s>=qt.length-1));
+  if(full.length)res=full;else{const m=Math.max(0,...res.map(x=>x.s));res=res.filter(x=>x.s===m)}
+  res.sort((a,b)=>b.s-a.s||b.b-a.b||a.x-b.x||b.c-a.c||a.len-b.len);
+  return res.slice(0,30).map(x=>x.r);
+}
+/* ligne à compléter : on la complète en choisissant l'aliment dans la table Ciqual ; sinon redire, créer d'après l'emballage, ou clavier */
 function pendSheet(i){
-  const l=draft.items[i];
-  ask(esc(cap(l.pend.nom)),T('Aliment absent de la base : à compléter.','Aliment absent de la base : à compléter.'),[
-    {label:T('Dicter à nouveau','Dicter à nouveau'),fn:()=>dictate(i)},
-    {label:T('Créer cet aliment','Créer cet aliment'),cls:'ghost',fn:()=>go('fiche',{editFood:null,returnTo:'noter',presetCat:null,prefill:l.pend.nom,fromPend:i})},
-    {label:T('Taper au clavier','Taper au clavier'),cls:'ghost',fn:()=>typeLine(i)},
-    {label:T('Annuler','Отмена'),cls:'ghost'}]);
+  const l=draft.items[i];if(!l)return;
+  const bg=overlay('',`<div class="sheet"><h3>${esc(cap(l.pend.nom))}</h3>
+    <div class="muted">${T('Absent de vos aliments. Choisissez-le dans la table Ciqual :','Absent de vos aliments. Choisissez-le dans la table Ciqual :')}</div>
+    <input id="cqq" value="${esc(l.pend.nom)}" autocomplete="off" maxlength="60" style="margin:10px 0 8px">
+    <div class="list" id="cqr"></div>
+    <div class="list" style="margin-top:12px">
+      <div class="row one"><div class="main" data-pa="d"><span class="name">${T('Dicter à nouveau','Dicter à nouveau')}</span></div></div>
+      <div class="row one"><div class="main" data-pa="c"><span class="name">${T('Créer cet aliment d\'après l\'emballage','Créer cet aliment d\'après l\'emballage')}</span></div></div>
+      <div class="row one"><div class="main" data-pa="t"><span class="name">${T('Taper au clavier','Taper au clavier')}</span></div></div></div></div>`);
+  const inp=bg.querySelector('#cqq'),box=bg.querySelector('#cqr');let res=[];
+  const draw=()=>{res=cqSearch(inp.value);
+    box.innerHTML=res==null?`<div class="row muted">${T('La table Ciqual n\'est pas chargée : vérifiez la connexion.','La table Ciqual n\'est pas chargée : vérifiez la connexion.')}</div>`
+      :!res.length?`<div class="row muted">${T('Rien trouvé : changez les mots, ou créez l\'aliment d\'après l\'emballage.','Rien trouvé : changez les mots, ou créez l\'aliment d\'après l\'emballage.')}</div>`
+      :res.map((r,k)=>`<div class="row one"><div class="main" data-cq="${k}"><span class="name">${esc(r[0])}</span></div><span class="kc">${nf(r[3])} ${KCAL}</span></div>`).join('');
+    box.querySelectorAll('[data-cq]').forEach(x=>x.onclick=()=>{bg.remove();fromCiqual(res[+x.dataset.cq],i)})};
+  let tm=null;inp.oninput=()=>{clearTimeout(tm);tm=setTimeout(draw,150)};draw();
+  bg.querySelectorAll('[data-pa]').forEach(x=>x.onclick=()=>{bg.remove();const a=x.dataset.pa;
+    if(a==='d')dictate(i);else if(a==='t')typeLine(i);else go('fiche',{editFood:null,returnTo:'noter',presetCat:null,prefill:l.pend.nom,fromPend:i})});
+}
+/* l'aliment choisi entre dans la base de l'utilisateur sous le nom dit (« Boule blanche »), avec les valeurs de Ciqual ; la ligne devient cet aliment */
+function fromCiqual(r,i){
+  const l=draft.items[i];if(!isPend(l))return;
+  const [cn,c,code,kcal,prot,gluc,sucres,sel,fibres,pot]=r,n={};
+  [['gluc',gluc],['sucres',sucres],['sel',sel],['fibres',fibres],['pot',pot]].forEach(([k,v])=>{if(v!=null)n[k]=v});
+  let nom=cap(l.pend.nom);if(S.foods.some(x=>norm(x.nom)===norm(nom)))nom=cn;
+  let cat=c>=0?DEFAULT_CATS[RCMAP[c]]:null;if(cat&&!S.cats.includes(cat))cat=null;
+  const f={id:uid(),nom,cat,kcal,prot,n,portion:null,portionNom:null,ciq:code,ciqNom:cn};
+  S.foods.push(f);save();
+  const p=parseLine(l.pend.dit||l.pend.nom),q=gramsFor(f,p);
+  draft.items[i]={foodId:f.id,g:q.g!=null?q.g:l.g!=null?l.g:null};
+  draft.flash='L'+i;saveDraft();fillNoterList();drawBasket();
+  toast(T('« '+nom+' » ajouté à vos aliments.','« '+nom+' » ajouté à vos aliments.'));
+  if(draft.items[i].g==null)qtyLine(i,q.guess);
 }
 /* une ligne à compléter dont l'aliment existe maintenant (créé entre-temps) est reconnue d'elle-même */
 function resolvePend(){
@@ -1139,6 +1191,7 @@ function fiche(){
   ${f?'':`<div class="seg"><button data-p="0" aria-pressed="${!fd.isPrep}">${T('Aliment simple','Продукт')}</button><button data-p="1" aria-pressed="${fd.isPrep}">${T('Préparation','Домашнее блюдо')}</button></div>`}
   <label for="fn">${T('Nom','Название')}</label><input id="fn" value="${esc(fd.nom)}" placeholder="${fd.isPrep?T('ex. Yaourt maison','напр. Домашний йогурт'):T('ex. Comté','напр. Творог 5 %')}" autocomplete="off" maxlength="60">
   ${fd.isPrep?'':`<label>${T('Catégorie','Категория')}</label><button class="field ${fd.cat?'':'empty'}" id="fc">${fd.cat?esc(fd.cat):T('Choisissez une catégorie','Выберите категорию')}<span class="chev">▼</span></button>`}
+  ${f&&f.ciq&&!fd.isPrep?`<div class="muted" style="margin-top:8px">${T('Valeurs : table Ciqual (ANSES)','Valeurs : table Ciqual (ANSES)')}${f.ciqNom?' · '+esc(f.ciqNom):''}</div>`:''}
   ${fd.isPrep?prepHtml:`<div class="grid2"><div><label>${T('Calories','Калории')} ${P100}</label>${nfield('fk',fd.kcal,KCAL,FILL)}</div>${TR().map(k=>`<div><label>${NUTS[k].label} ${P100}</label>${nfield('fn_'+k,k==='prot'?fd.prot:(fd.n[k]==null?null:fd.n[k]),NUTS[k].unit,FILL)}</div>`).join('')}</div>
   <div class="grid2"><div><label>${T('Portion (facultatif)','Порция (необязательно)')}</label>${nfield('fpo',fd.portion,T('g','г'),'—')}</div><div><label for="fpn">${T('Nom de la portion','Название порции')}</label><input id="fpn" value="${esc(fd.portionNom||'')}" placeholder="${T('ex. tranche','напр. ломтик')}" autocomplete="off" maxlength="40"></div></div>`}
   ${f?`<div class="grid3" style="margin-top:16px"><button class="btn ghost" id="fx">${T('Annuler','Отмена')}</button><button class="btn warn" id="fdel">${T('Supprimer','Удалить')}</button><button class="btn" id="fs">${T('Enregistrer','Сохранить')}</button></div>
@@ -1181,6 +1234,8 @@ function fiche(){
     }
     const doSave=()=>{
       let id;
+      /* valeurs changées (d'après l'emballage) : elles ne viennent plus de Ciqual */
+      if(f&&f.ciq&&(data.kcal!==f.kcal||data.prot!==f.prot||JSON.stringify(data.n||{})!==JSON.stringify(f.n||{}))){delete f.ciq;delete f.ciqNom}
       if(f){Object.assign(f,data);if(!data.recette)delete f.recette;id=f.id}else{id=uid();S.foods.push({id,...data})}
       save();
       /* deuxième prototype : aliment créé depuis une ligne à compléter → cette ligne devient l'aliment (Mon repas l'a peut-être déjà reconnu en se rouvrant) */
