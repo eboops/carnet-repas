@@ -48,8 +48,9 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f);font-size:16px;line-height:1.4}
 #app{max-width:480px;margin:0 auto;min-height:100%;padding:0 16px 24px}
 #app.full{height:100dvh;min-height:0;display:flex;flex-direction:column;padding-bottom:0}
-.top{display:flex;align-items:center;gap:8px;padding:12px 0 8px;position:sticky;top:0;background:var(--bg);z-index:5}
-.top h1{font-size:1.2rem;margin:0;flex:1;text-align:right}
+/* 2/12 (responsable) : le titre de la page, centré, sur sa propre ligne au-dessus des boutons (à droite des boutons, on le prenait pour un bouton) */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 0 8px;position:sticky;top:0;background:var(--bg);z-index:5}
+.top h1{font-size:1.3rem;margin:0 0 8px;flex:0 0 100%;order:-1;text-align:center}
 .back{border:1px solid var(--line);background:var(--surface);color:var(--accent);font:inherit;font-weight:700;font-size:.9rem;line-height:1;cursor:pointer;padding:7px 12px 7px 8px;border-radius:999px;display:flex;align-items:center;gap:4px;flex:none}
 .back b{font-size:1.35rem;line-height:.8;margin-top:-2px}
 .jumpb{padding:6px 11px 6px 8px;gap:5px}
@@ -453,7 +454,8 @@ const G_=T(' g',' г');
 /* « 1 tranche (30 g) », « 2 × tranche (60 g) » quand ça tombe juste, sinon « 75 g » */
 /* en portions quand la quantité tombe sur des quarts ou des tiers (0,25 · 0,33 · 1,5…), deux décimales au plus */
 const nf2=v=>(Math.round(v*100)/100).toLocaleString(LOC);
-const qty=(f,g)=>{if(f&&f.portion){const n=g/f.portion;if(Math.abs(n*4-Math.round(n*4))<.02||Math.abs(n*3-Math.round(n*3))<.035)return (Math.abs(n-1)<.001?'1 ':nf2(n)+' × ')+pnom(f)+' ('+nf1(g)+G_+')'}return nf1(g)+G_};
+/* 2/12 : au-delà de 3 portions, seulement un nombre entier ou une moitié (50 g de sucre ne s'affiche plus « 8,33 × morceau ») ; sinon les grammes */
+const qty=(f,g)=>{if(f&&f.portion){const n=g/f.portion,fr=m=>Math.abs(n*m-Math.round(n*m));if(n<3?(fr(4)<.02||fr(3)<.035):fr(2)<.02)return (Math.abs(n-1)<.001?'1 ':nf2(n)+' × ')+pnom(f)+' ('+nf1(g)+G_+')'}return nf1(g)+G_};
 const usedMsg=n=>T(`Cette modification sera répercutée dans ${n>1?'les '+n+' repas':'le repas'} où cet aliment est déjà présent.`,`Изменение отразится во всех приёмах пищи с этим продуктом (их: ${n}).`);
 /* nutriments suivis : valeurs, sommes, textes */
 const TR=()=>NKEYS.filter(k=>S.profile.nuts.includes(k));
@@ -508,8 +510,9 @@ const JUMPS={menu:'repas',noter:'repas',aliments:'repas',repas:'menu'};
 const jumpBtn=()=>{const to=JUMPS[view];if(!to)return '';const lab=to==='repas'?T('Mon suivi','Мой дневник'):T('Noter','Записать');return `<button class="back jumpb" data-jump="${to}" aria-label="${lab}">${to==='repas'?ic.chart:ic.pen}<span class="jl">${lab}</span></button>`};
 /* quand la barre manque de place (russe, petit écran), le bouton ne garde que son icône, la même que sur les grands boutons de l'accueil */
 function fitTop(){const t=app.querySelector('.top'),j=t&&t.querySelector('.jumpb'),h=t&&t.querySelector('h1');if(!j||!h)return;
-  j.classList.remove('compact');const one=parseFloat(getComputedStyle(h).fontSize)*1.7;
-  if(t.scrollWidth>t.clientWidth+1||h.offsetHeight>one)j.classList.add('compact')}
+  /* titre sur sa ligne : le bouton ne se réduit que si les deux boutons ne tiennent pas côte à côte */
+  j.classList.remove('compact');const b=t.querySelector('[data-back]');
+  if(b&&b.offsetTop!==j.offsetTop||t.scrollWidth>t.clientWidth+1)j.classList.add('compact')}
 const top=title=>`<div class="top"><button class="back" data-back aria-label="${T('Retour','Назад')}"><b>‹</b>${back[back.length-1]==='noter'&&draft&&draft.prep?T('Ma préparation','Ma préparation'):VIEWNAME[back[back.length-1]]||VIEWNAME.home}</button>${jumpBtn()}<h1>${title}</h1></div>`;
 function bind(){app.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>navBack());app.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>jump(b.dataset.jump));fitTop()}
 function overlay(cls,html){const bg=document.createElement('div');bg.className='sheet-bg'+(cls?' '+cls:'');bg.innerHTML=html;document.body.appendChild(bg);bg.onclick=e=>{if(e.target===bg)bg.remove()};return bg}
@@ -877,7 +880,11 @@ function dictResult(alts,idx){
     if(!best||sc>best.sc)best={p,m,sc};if(sc===3)break}
   if(!best){fillNoterList();toast(T('Je n\'ai pas compris l\'aliment : touchez la ligne et redites-le.','Je n\'ai pas compris l\'aliment : touchez la ligne et redites-le.'));return}
   const {p,m}=best,c=m.exact.length?m.exact:m.part;
-  if(c.length===1)placeFood(c[0],p,idx);
+  /* 2/12 : un seul aliment trouvé, mais la dictée est plus précise que son nom (« farine de sarrasin » → « Farine ») : on demande « Lequel ? » ;
+     le choix est retenu comme second nom, la question ne revient pas */
+  const kd=keyOf(p.cuit?p.nom+' cuit':p.nom).split(' ');
+  if(c.length===1&&!m.exact.length&&kd.some(w=>!keyOf(c[0].nom).split(' ').includes(w)))chooseFood(c,p,idx,true);
+  else if(c.length===1)placeFood(c[0],p,idx);
   else if(c.length>1)chooseFood(c,p,idx);
   else placePend(p,idx);
 }
@@ -896,11 +903,11 @@ function placeFood(f,p,idx,noAlias){
 function placePend(p,idx){
   setLine(idx,{foodId:null,g:p.g,pend:{nom:p.nom+(p.cuit?' '+T('cuit','cuit'):''),dit:p.dit,q:p.qtxt||'',cuit:p.cuit||undefined}});
 }
-function chooseFood(c,p,idx){
+function chooseFood(c,p,idx,learn){
   const bg=overlay('',`<div class="sheet"><h3>${T('Lequel ?','Lequel ?')}</h3><div class="muted">${T('Vous avez dit : « '+esc(p.dit)+' »','Vous avez dit : « '+esc(p.dit)+' »')}</div>
     <div class="list" style="margin-top:10px">${c.map((f,i)=>`<div class="row one"><div class="main" data-ci="${i}"><span class="name">${esc(f.nom)}</span></div><span class="kc">${nf(f.kcal)} ${KCAL}</span></div>`).join('')}
     <div class="row one"><div class="main" data-ci="-1"><span class="name" style="color:var(--warn)">${T('Aucun : à compléter','Aucun : à compléter')}</span></div></div></div></div>`);
-  bg.querySelectorAll('[data-ci]').forEach(x=>x.onclick=()=>{bg.remove();const i=+x.dataset.ci;if(i<0)placePend(p,idx);else placeFood(c[i],p,idx,true)});
+  bg.querySelectorAll('[data-ci]').forEach(x=>x.onclick=()=>{bg.remove();const i=+x.dataset.ci;if(i<0)placePend(p,idx);else placeFood(c[i],p,idx,!learn)});
 }
 function qtyLine(i,guess){
   const l=draft.items[i];if(!l)return;const f=food(l.foodId);
@@ -1065,7 +1072,14 @@ function drawBasket(){
     const P=!!d.prep;
     b.innerHTML=`<div class="bh"><b>${P?T('Ingrédients','Ингредиенты'):T('Repas en cours','Текущий приём пищи')}${d.items.length?' · '+d.items.length:''}</b>${!P&&d.items.some(l=>food(l.foodId)&&l.g!=null)?'<button class="lnk" id="keepType">'+T('☆ Garder comme repas type','☆ Сохранить как типовое меню')+'</button>':''}</div>
      ${np?`<div class="pendnote">${pendTxt(np)}${T(' : total partiel',' : total partiel')}</div>`:''}
-     <div class="foot"><div class="tot"><span class="k">${nf(t.k)}${np?'*':''} ${KCAL}</span>${TR().map(k=>`<span style="color:var(--${k})">${sumTxt(d.items,k)}</span>`).join('')}</div><button class="btn" id="saveMeal" ${d.items.length&&!(P&&np)?'':'disabled'}>${P?T('Enregistrer la préparation','Enregistrer la préparation'):d.editId?T('Enregistrer','Сохранить'):T('Enregistrer le repas','Сохранить')}</button></div>`;
+     <div class="tot"><span class="k">${nf(t.k)}${np?'*':''} ${KCAL}</span>${TR().map(k=>`<span style="color:var(--${k})">${sumTxt(d.items,k)}</span>`).join('')}</div>
+     <div class="grid2" style="grid-template-columns:1fr 2fr"><button class="btn ghost" id="cancelD">${T('Annuler','Отмена')}</button><button class="btn" id="saveMeal" ${d.items.length&&!(P&&np)?'':'disabled'}>${T('Enregistrer','Сохранить')}</button></div>`;
+    /* Annuler (2/12) : sans ligne, retour au menu Noter ; avec des lignes, confirmation, puis les lignes sont effacées (repas déjà enregistré : il ne change pas) */
+    $('#cancelD').onclick=()=>{stopDictee();
+      const quit=()=>{if(P){d.items=[];saveDraft()}else clearDraft();draft=null;back=['home'];view='menu';history.replaceState({v:'menu'},'');render();window.scrollTo(0,0)};
+      if(!d.items.length)return quit();
+      ask(P?T('Abandonner cette préparation ?','Abandonner cette préparation ?'):T('Abandonner ce repas ?','Abandonner ce repas ?'),'',[
+        {label:T('L\'abandonner','Отказаться'),cls:'warn',fn:quit},{label:T('Continuer','Continuer'),cls:'ghost'}])};
     const kt=$('#keepType');if(kt)kt.onclick=()=>askText(T('Garder comme repas type','Сохранить как типовое меню'),'',T('Garder','Сохранить'),n=>(adoptRc(d.items),saveModel(n,d.items.filter(l=>food(l.foodId)&&l.g!=null).map(l=>({foodId:l.foodId,g:l.g})))),T('ex. Petit-déj habituel','напр. Обычный завтрак'));
     $('#saveMeal').onclick=()=>{
       if(!d.items.length)return;stopDictee();
