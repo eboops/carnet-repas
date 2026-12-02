@@ -1930,7 +1930,7 @@ function cafe(){
 }
 
 /* ================= AIDE ================= */
-const VERSION='2026-11-15';   /* date de la version : à changer à chaque mise en ligne (idée 50) */
+const VERSION='2026-12-03',VNUM='2.1';   /* date et numéro de la version : à changer à chaque mise en ligne (idée 50) ; numéro : 2 = deuxième prototype, puis un de plus à chaque téléversement (3/12) */
 let helpTab='aide';   /* onglet de la page Aide : 'aide' ou 'apropos' ; l'icône du bas rouvre toujours sur Aide */
 function aide(){
   app.className='';
@@ -1977,7 +1977,7 @@ function aide(){
   /* onglet À propos (15/11/2026) : la page « À propos » de RAZ 5.3 (version, noter l'appli, politique de confidentialité, nous contacter), texte de contact sans le mot de passe */
   /* refait le 15/11 sur la capture de RAZ 5.3 : sans cadre, sur le fond en dégradé de l'accueil ; icône de l'appli provisoire (feuille), en attendant l'icône définitive */
   const ABOUT=`<div class="about">
-   <div class="ttl"><h2>${APPL}</h2><p>${T('Version du '+vd,'Версия от '+vd)}</p></div>
+   <div class="ttl"><h2>${APPL}</h2><p>${T('Version '+VNUM+' du '+vd,'Версия '+VNUM+' от '+vd)}</p></div>
    <div class="arow off"><svg viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="12" fill="var(--accent)"/><path d="M15 41 C15 25 25 15 42 14 C42 31 33 41 17 41 Z" fill="#fff"/><path d="M17 40 C23 32 29 26 36 20" stroke="var(--accent)" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><div><b>${T('Notez cette application','Оцените приложение')}</b><small>${T('Après la publication sur le Play Store','После публикации в Play Маркете')}</small></div></div>
    <div class="arow off"><svg viewBox="0 0 56 56" aria-hidden="true"><path d="M28 4 L48 11 V27 C48 40 39 49 28 53 C17 49 8 40 8 27 V11 Z" fill="#5BC0EB"/><circle cx="26" cy="27" r="9" fill="none" stroke="#fff" stroke-width="5"/><path d="M32.5 33.5 L40 41" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg><div><b>${T('Politique de confidentialité','Политика конфиденциальности')}</b><small>${T('Bientôt','Скоро')}</small></div></div>
    <p class="ctxt muted">${T('Les valeurs nutritionnelles des aliments proposés par l\'application viennent de la table Ciqual 2025 de l\'Anses (Agence nationale de sécurité sanitaire de l\'alimentation) : ciqual.anses.fr.','Пищевая ценность продуктов, которые предлагает приложение, взята из таблицы Ciqual 2025 агентства Anses (Национальное агентство продовольственной безопасности Франции): ciqual.anses.fr.')}</p>
