@@ -480,6 +480,7 @@ function go(v,opts){clearToasts();back.push(view);view=v;Object.assign(state,opt
 function jump(v){
   clearToasts();stopDictee();
   let d=null;
+  if(view==='noter'&&draft&&draft.prep){saveDraft();draft=null}
   if(view==='noter'&&draft){d=draft.date;if(draft.items.length){pendingDraft=draft;saveDraft()}else clearDraft();draft=null}
   if(v==='repas'){viewDate=d||todayIso();mode='jour'}
   back=['home'];view=v;history.replaceState({v},'');render();window.scrollTo(0,0);
@@ -487,6 +488,7 @@ function jump(v){
 function navBack(fn){afterBack=fn||null;if(back.length)history.back();else doBack()}
 function doBack(){
   clearToasts();stopDictee();
+  if(view==='noter'&&draft&&draft.prep){saveDraft();draft=null}
   if(view==='noter'&&draft){if(draft.items.length){pendingDraft=draft;saveDraft()}else clearDraft();draft=null}
   if(view==='typeEdit')tEdit=null;
   view=back.pop()||'home';render();window.scrollTo(0,0);
@@ -508,7 +510,7 @@ const jumpBtn=()=>{const to=JUMPS[view];if(!to)return '';const lab=to==='repas'?
 function fitTop(){const t=app.querySelector('.top'),j=t&&t.querySelector('.jumpb'),h=t&&t.querySelector('h1');if(!j||!h)return;
   j.classList.remove('compact');const one=parseFloat(getComputedStyle(h).fontSize)*1.7;
   if(t.scrollWidth>t.clientWidth+1||h.offsetHeight>one)j.classList.add('compact')}
-const top=title=>`<div class="top"><button class="back" data-back aria-label="${T('Retour','Назад')}"><b>‹</b>${VIEWNAME[back[back.length-1]]||VIEWNAME.home}</button>${jumpBtn()}<h1>${title}</h1></div>`;
+const top=title=>`<div class="top"><button class="back" data-back aria-label="${T('Retour','Назад')}"><b>‹</b>${back[back.length-1]==='noter'&&draft&&draft.prep?T('Ma préparation','Ma préparation'):VIEWNAME[back[back.length-1]]||VIEWNAME.home}</button>${jumpBtn()}<h1>${title}</h1></div>`;
 function bind(){app.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>navBack());app.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>jump(b.dataset.jump));fitTop()}
 function overlay(cls,html){const bg=document.createElement('div');bg.className='sheet-bg'+(cls?' '+cls:'');bg.innerHTML=html;document.body.appendChild(bg);bg.onclick=e=>{if(e.target===bg)bg.remove()};return bg}
 function ask(title,text,buttons){
@@ -680,7 +682,10 @@ function home(){
 let draft=null; /* {editId,date,time,items} */
 let pendingDraft=null,noterSel={ctx:'noter',v:'toutes',search:false,q:''};
 let lastDraftRaw=store.get(KEY+'.draft');
-function saveDraft(){const d=draft||pendingDraft;if(d&&d.items.length){const r=JSON.stringify({editId:d.editId,date:d.date,time:d.time,items:d.items});store.set(KEY+'.draft',r);lastDraftRaw=r}else{store.del(KEY+'.draft');lastDraftRaw=null}}
+/* « Ma préparation » (étape 5, 2/12) : même page de dictée, lignes gardées à part (clé .prep) ; le repas en cours (clé .draft) n'est jamais touché */
+function loadPrep(){const d=readDraft(store.get(KEY+'.prep'));return {prep:true,editId:null,date:todayIso(),time:'',items:d?d.items:[]}}
+function saveDraft(){if(draft&&draft.prep){if(draft.items.length)store.set(KEY+'.prep',JSON.stringify({items:draft.items}));else store.del(KEY+'.prep');return}
+  const d=draft||pendingDraft;if(d&&d.items.length){const r=JSON.stringify({editId:d.editId,date:d.date,time:d.time,items:d.items});store.set(KEY+'.draft',r);lastDraftRaw=r}else{store.del(KEY+'.draft');lastDraftRaw=null}}
 function clearDraft(){pendingDraft=null;store.del(KEY+'.draft');lastDraftRaw=null}
 function readDraft(raw){let d=null;try{d=JSON.parse(raw)}catch(e){}
   if(d&&Array.isArray(d.items)){d.items=d.items.filter(l=>food(l.foodId)||isPend(l));if(d.editId&&!S.meals.some(m=>m.id===d.editId))d.editId=null;if(d.items.length)return d}return null}
@@ -721,11 +726,12 @@ function menu(){
   app.className='';
   const p=S.profile,row=(id,label,n,fx)=>`<div class="row${fx?' fx':''}" id="${id}"><div class="main"><span class="name">${label}</span></div><span class="kc">${n!=null?n+' ':''}›</span></div>`;
   app.innerHTML=top(T('Noter','Записать'))+`
-   <div class="list menu">${row('mRepas',T('Mon repas','Мой приём пищи'),null,1)}</div>
+   <div class="list menu">${row('mRepas',T('Mon repas','Мой приём пищи'),null,1)}${row('mPrep',T('Ma préparation','Ma préparation'),null,1)}</div>
    <div class="list menu" style="margin-top:12px">${p.notes?row('mNote',T('Une note','Заметка')):''}${row('mPoids',T('Mon poids','Мой вес'))}${p.sommeil?row('mLever',T('Lever','Подъём'))+row('mCoucher',T('Coucher','Отбой')):''}</div>
    <button class="tmplink" id="mAlim">${T('Gérer mes aliments','Управление продуктами')}</button>`;
   bind();
   $('#mRepas').onclick=()=>startNoter();
+  $('#mPrep').onclick=()=>{draft=loadPrep();noterSel={ctx:'noter',v:'root',search:false,q:''};go('noter')};
   const ev=(id,k)=>{const b=$(id);if(b)b.onclick=()=>evtSheet(k,todayIso(),hm(),null,null)};
   ev('#mNote','note');ev('#mLever','lever');ev('#mCoucher','coucher');
   $('#mPoids').onclick=()=>addWeight(null);  $('#mAlim').onclick=()=>{alimSel={ctx:'aliments',v:'toutes',search:false,q:''};go('aliments')};
@@ -807,7 +813,10 @@ const tokn=s=>norm(String(s).replace(/\([^)]*\)/g,' ')).replace(/[’'\-]/g,' ')
 const keyOf=s=>[...new Set(tokn(s))].sort().join(' ');
 function matchIn(act,k,h){
   const kt=k.split(' ');
-  const exact=act.filter(f=>keyOf(f.nom)===k||(f.dits||[]).some(d=>keyOf(d)===k));
+  /* le nom exact passe avant le mot dit (2/12) : « pot-au-feu » donne la préparation Pot-au-feu, pas le Bœuf à braiser qui a ce mot dit */
+  const byName=act.filter(f=>keyOf(f.nom)===k);
+  if(byName.length)return {exact:byName,part:[]};
+  const exact=act.filter(f=>(f.dits||[]).some(d=>keyOf(d)===k));
   if(exact.length)return {exact,part:[]};
   /* correspondance partielle : on garde les aliments qui partagent le plus de mots avec la dictée
      (« confiture de poire St Mamet » → « Confiture de poire », pas « Poire » ; « pain » → « Pain au levain » et « Pain de mie », au choix) ;
@@ -994,14 +1003,14 @@ function wireLines(el){
 function noter(){
   const d=draft;if(!d){view='home';back=[];home();return}
   app.className='full';
-  app.innerHTML=top(d.editId?T('Modifier le repas','Изменить приём пищи'):T('Mon repas','Мой приём пищи'))+`
-  ${d.editId?`<div class="banner">${T('Modification du repas '+(d.time?'de '+fmtT(d.time):'sans heure')+', '+longDate(d.date).toLowerCase(),'Изменение приёма пищи '+fmtT(d.time)+', '+dayMonth(d.date))}</div>`:d.date!==todayIso()?`<div class="banner">${T('Ce repas sera noté au '+longDate(d.date).toLowerCase(),'Приём пищи будет записан на '+dayMonth(d.date))}</div>`:''}
-  <div class="headgrid"><input type="date" id="dDate" value="${d.date}" aria-label="${T('Date','Дата')}" max="${todayIso()}"><input type="time" id="dTime" value="${d.time||''}" aria-label="${T('Heure','Время')}"></div>
+  app.innerHTML=top(d.prep?T('Ma préparation','Ma préparation'):d.editId?T('Modifier le repas','Изменить приём пищи'):T('Mon repas','Мой приём пищи'))+`
+  ${d.prep?'':d.editId?`<div class="banner">${T('Modification du repas '+(d.time?'de '+fmtT(d.time):'sans heure')+', '+longDate(d.date).toLowerCase(),'Изменение приёма пищи '+fmtT(d.time)+', '+dayMonth(d.date))}</div>`:d.date!==todayIso()?`<div class="banner">${T('Ce repas sera noté au '+longDate(d.date).toLowerCase(),'Приём пищи будет записан на '+dayMonth(d.date))}</div>`:''}
+  ${d.prep?'':`<div class="headgrid"><input type="date" id="dDate" value="${d.date}" aria-label="${T('Date','Дата')}" max="${todayIso()}"><input type="time" id="dTime" value="${d.time||''}" aria-label="${T('Heure','Время')}"></div>`}
   <div class="upper" id="upper">${noterBar()}<div class="scroll"><div class="list" id="res"></div></div></div>
   <div class="basket" id="basket"></div>`;
   bind();
-  $('#dDate').onchange=e=>{d.date=e.target.value||todayIso();saveDraft();noter()};
-  $('#dTime').onchange=e=>{d.time=e.target.value;saveDraft()};
+  if(!d.prep){$('#dDate').onchange=e=>{d.date=e.target.value||todayIso();saveDraft();noter()};
+    $('#dTime').onchange=e=>{d.time=e.target.value;saveDraft()}}
   resolvePend();fillNoterList();drawBasket();
   /* deuxième prototype : plus de loupe à la racine (dictée) ; elle reste dans les listes */
   if($('#loupe'))wirePick($('#upper'),noterSel,()=>noter(),fillNoterList,v=>$('#basket').classList.toggle('mini',v));
@@ -1011,7 +1020,7 @@ function noter(){
 function noterBar(){
   if(noterSel.search)return pickBar(noterSel);
   /* deuxième prototype : « Choisissez vos aliments » est remplacé par « Dictez votre repas » (responsable, 2/12/2026), sans loupe */
-  if(noterSel.v==='root')return `<div class="pickbar"><div class="pathlbl">${T('Dictez votre repas','Dictez votre repas')}</div></div>`;
+  if(noterSel.v==='root')return `<div class="pickbar"><div class="pathlbl">${draft&&draft.prep?T('Dictez les ingrédients','Dictez les ingrédients'):T('Dictez votre repas','Dictez votre repas')}</div></div>`;
   const v=noterSel.v,lbl=v==='root'?T('Choisissez vos aliments','Выберите продукты'):v==='cats'?T('Mes aliments','Мои продукты'):v==='types'?T('Repas types','Типовые приёмы пищи'):v==='preps'?PREPS:v==='toutes'?T('Tous mes aliments','Все мои продукты'):v.slice(2);
   return `<div class="pickbar">${v==='root'?`<div class="pathlbl">${lbl}</div>`:`<button class="pathbtn" id="nUp"><b>‹</b> ${esc(lbl)}</button>`}<button class="loupe" id="loupe" aria-pressed="false" aria-label="${T('Rechercher','Поиск')}">${ic.search}</button></div>`;
 }
@@ -1026,8 +1035,8 @@ function fillNoterList(){
     const past=S.meals.filter(m=>m.id!==draft.editId);
     /* deuxième prototype : à la racine, les lignes à dicter, puis Repas types et Utiliser un repas précédent ; plus de « Mes aliments » ni de « + Nouvel aliment » */
     if(v==='root'){h+=linesHtml();
-      if(S.models.length||past.length)h+=`<div class="row sep">${T('Ou bien','Или')}</div>`;
-      if(S.models.length)h+=row('types',T('Repas types','Типовые приёмы пищи'),S.models.length,1);if(past.length)h+=`<div class="row one nav fx" id="nPast"><div class="main"><span class="name">${T('Utiliser un repas précédent','Использовать прежний приём пищи')}</span></div><span class="kc">›</span></div>`}
+      if(!draft.prep&&(S.models.length||past.length))h+=`<div class="row sep">${T('Ou bien','Или')}</div>`;
+      if(!draft.prep&&S.models.length)h+=row('types',T('Repas types','Типовые приёмы пищи'),S.models.length,1);if(!draft.prep&&past.length)h+=`<div class="row one nav fx" id="nPast"><div class="main"><span class="name">${T('Utiliser un repas précédent','Использовать прежний приём пищи')}</span></div><span class="kc">›</span></div>`}
     else{h+=row('toutes',T('Tous','Все'),act.length,1);
       const np=act.filter(f=>f.recette).length;if(np)h+=row('preps',PREPS,np,1);
       S.cats.forEach(c=>{if(norm(c)===norm(PREPS))return;const n=act.filter(f=>catOf(f)===c).length;if(n)h+=row('c:'+c,c,n)});
@@ -1052,16 +1061,12 @@ function drawBasket(){
   /* deuxième prototype : à la racine de Mon repas, les lignes dictées SONT le repas ; le panier ne garde que le total et Enregistrer */
   const dict=noterSel.v==='root'&&!noterSel.search;b.classList.toggle('dict',dict);
   if(dict){const np=pendN(d.items);
-    /* étape 5 : « Garder comme préparation » quand toutes les lignes sont complètes (la recette ne doit perdre aucun ingrédient) */
-    const allOk=!d.editId&&d.items.length&&d.items.every(l=>food(l.foodId)&&l.g!=null);
-    b.innerHTML=`<div class="bh"><b>${T('Repas en cours','Текущий приём пищи')}${d.items.length?' · '+d.items.length:''}</b>${d.items.some(l=>food(l.foodId)&&l.g!=null)?'<button class="lnk" id="keepType">'+T('☆ Garder comme repas type','☆ Сохранить как типовое меню')+'</button>':''}</div>
-     ${allOk?`<div class="bh"><span></span><button class="lnk" id="keepPrep">${T('Garder comme préparation','Garder comme préparation')}</button></div>`:''}
+    /* « Ma préparation » : en-tête « Ingrédients », pas de repas type ; « Enregistrer la préparation » attend que plus rien ne soit à compléter (la recette ne doit perdre aucun ingrédient) */
+    const P=!!d.prep;
+    b.innerHTML=`<div class="bh"><b>${P?T('Ingrédients','Ингредиенты'):T('Repas en cours','Текущий приём пищи')}${d.items.length?' · '+d.items.length:''}</b>${!P&&d.items.some(l=>food(l.foodId)&&l.g!=null)?'<button class="lnk" id="keepType">'+T('☆ Garder comme repas type','☆ Сохранить как типовое меню')+'</button>':''}</div>
      ${np?`<div class="pendnote">${pendTxt(np)}${T(' : total partiel',' : total partiel')}</div>`:''}
-     <div class="foot"><div class="tot"><span class="k">${nf(t.k)}${np?'*':''} ${KCAL}</span>${TR().map(k=>`<span style="color:var(--${k})">${sumTxt(d.items,k)}</span>`).join('')}</div><button class="btn" id="saveMeal" ${d.items.length?'':'disabled'}>${d.editId?T('Enregistrer','Сохранить'):T('Enregistrer le repas','Сохранить')}</button></div>`;
+     <div class="foot"><div class="tot"><span class="k">${nf(t.k)}${np?'*':''} ${KCAL}</span>${TR().map(k=>`<span style="color:var(--${k})">${sumTxt(d.items,k)}</span>`).join('')}</div><button class="btn" id="saveMeal" ${d.items.length&&!(P&&np)?'':'disabled'}>${P?T('Enregistrer la préparation','Enregistrer la préparation'):d.editId?T('Enregistrer','Сохранить'):T('Enregistrer le repas','Сохранить')}</button></div>`;
     const kt=$('#keepType');if(kt)kt.onclick=()=>askText(T('Garder comme repas type','Сохранить как типовое меню'),'',T('Garder','Сохранить'),n=>(adoptRc(d.items),saveModel(n,d.items.filter(l=>food(l.foodId)&&l.g!=null).map(l=>({foodId:l.foodId,g:l.g})))),T('ex. Petit-déj habituel','напр. Обычный завтрак'));
-    /* les lignes dictées deviennent les ingrédients d'une préparation : la fiche habituelle s'ouvre, remplie ; enregistrée, le repas en cours est vidé */
-    const kp=$('#keepPrep');if(kp)kp.onclick=()=>{stopDictee();adoptRc(d.items);
-      go('fiche',{editFood:null,returnTo:'noter',presetCat:null,prefill:'',fromPend:null,prepItems:d.items.map(l=>({foodId:l.foodId,g:l.g}))})};
     $('#saveMeal').onclick=()=>{
       if(!d.items.length)return;stopDictee();
       const nq=d.items.findIndex(l=>food(l.foodId)&&l.g==null);
@@ -1069,6 +1074,8 @@ function drawBasket(){
       /* les raccourcis utilisés entrent dans la base ; les noms dictés deviennent des seconds noms de l'aliment (§18, points 8 et 17) */
       adoptRc(d.items);
       d.items.forEach(l=>{const f=food(l.foodId);if(!f||!l.dit)return;const k=keyOf(l.dit);if(k&&k!==keyOf(f.nom)&&!(f.dits||[]).some(x=>keyOf(x)===k))(f.dits=f.dits||[]).push(l.dit)});
+      /* préparation : la fiche habituelle s'ouvre, ingrédients remplis ; Annuler ramène aux lignes intactes */
+      if(P){if(pendN(d.items))return;go('fiche',{editFood:null,returnTo:'noter',presetCat:null,prefill:'',fromPend:null,prepItems:d.items.map(l=>({foodId:l.foodId,g:l.g}))});return}
       const data={date:d.date||todayIso(),time:d.time||'',items:d.items.map(l=>isPend(l)?{foodId:null,g:l.g!=null?l.g:null,pend:{...l.pend}}:{foodId:l.foodId,g:l.g})};
       const old=d.editId&&S.meals.find(m=>m.id===d.editId);
       if(old){Object.assign(old,data);delete old.type}else S.meals.push({id:uid(),...data});
@@ -1251,7 +1258,8 @@ function fiche(){
       /* deuxième prototype : aliment créé depuis une ligne à compléter → cette ligne devient l'aliment (Mon repas l'a peut-être déjà reconnu en se rouvrant) */
       const fp=state.fromPend;state.fromPend=null;
       const fdp=!f&&fd.isPrep&&state.fromDraftPrep;state.fromDraftPrep=false;
-      if(state.returnTo==='noter'&&fdp){navBack(()=>{toast(T('« '+nom+' » créé.','«'+nom+'» создан.'));if(!draft)return;draft.items=[];clearDraft();fillNoterList();drawBasket()})}
+      /* préparation dictée enregistrée : ses lignes sont effacées et l'on revient au menu Noter */
+      if(state.returnTo==='noter'&&fdp){navBack(()=>{if(draft&&draft.prep){draft.items=[];saveDraft();draft=null;back=['home'];view='menu';history.replaceState({v:'menu'},'');render();window.scrollTo(0,0)}toast(T('« '+nom+' » créé.','«'+nom+'» создан.'))})}
       else if(state.returnTo==='noter'&&fp!=null){navBack(()=>{if(!draft)return;toast(T('« '+nom+' » créé.','«'+nom+'» создан.'));
         const l=draft.items[fp];
         if(isPend(l)){const p=parseLine(l.pend.dit||l.pend.nom),q=gramsFor(food(id),p),it={foodId:id,g:q.g!=null?q.g:l.g!=null?l.g:null};if(keyOf(l.pend.nom)!==keyOf(nom))it.dit=l.pend.nom;draft.items[fp]=it;saveDraft();fillNoterList();drawBasket()}
