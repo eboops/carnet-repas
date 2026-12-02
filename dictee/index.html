@@ -729,9 +729,8 @@ function menu(){
   app.className='';
   const p=S.profile,row=(id,label,n,fx)=>`<div class="row${fx?' fx':''}" id="${id}"><div class="main"><span class="name">${label}</span></div><span class="kc">${n!=null?n+' ':''}›</span></div>`;
   app.innerHTML=top(T('Noter','Записать'))+`
-   <div class="list menu">${row('mRepas',T('Mon repas','Мой приём пищи'),null,1)}${row('mPrep',T('Ma préparation','Ma préparation'),null,1)}</div>
-   <div class="list menu" style="margin-top:12px">${p.notes?row('mNote',T('Une note','Заметка')):''}${row('mPoids',T('Mon poids','Мой вес'))}${p.sommeil?row('mLever',T('Lever','Подъём'))+row('mCoucher',T('Coucher','Отбой')):''}</div>
-   <button class="tmplink" id="mAlim">${T('Gérer mes aliments','Управление продуктами')}</button>`;
+   <div class="list menu">${row('mRepas',T('Un repas','Un repas'))}${row('mAlim',T('Mes aliments','Мои продукты'))}${row('mPrep',T('Une préparation','Une préparation'))}${p.notes?row('mNote',T('Une note','Заметка')):''}${row('mPoids',T('Mon poids','Мой вес'))}${p.sommeil?row('mLever',T('Lever','Подъём'))+row('mCoucher',T('Coucher','Отбой')):''}</div>`;
+  /* 2/12 (responsable) : une seule liste, toutes les lignes pareilles (plus de cadre vert ni de lien souligné) ; Mes aliments en deuxième */
   bind();
   $('#mRepas').onclick=()=>startNoter();
   $('#mPrep').onclick=()=>{draft=loadPrep();noterSel={ctx:'noter',v:'root',search:false,q:''};go('noter')};
@@ -1413,7 +1412,7 @@ function gaugesHtml(items){
   const np=pendN(items);
   return `<div class="gauges"><div><div><span class="big" style="color:var(--kcal)">${nf(t.k)}${np?'*':''}</span> ${kc}</div>${h}</div>`+
     (np?`<p class="pendnote" style="margin:-4px 0 10px">${T('Total partiel : ','Total partiel : ')+pendTxt(np)}.</p>`:'')+
-    (miss?`<p class="muted" style="margin:-4px 0 10px">${T('* incomplet : un aliment n\'a pas encore cette valeur (Noter › Gérer mes aliments › À compléter).','* неполные данные: у продукта ещё нет этого значения (Записать › Управление продуктами › Дополнить).')}</p>`:'');
+    (miss?`<p class="muted" style="margin:-4px 0 10px">${T('* incomplet : un aliment n\'a pas encore cette valeur (Noter › Mes aliments › À compléter).','* неполные данные: у продукта ещё нет этого значения (Записать › Управление продуктами › Дополнить).')}</p>`:'');
 }
 const evtHtml=e=>`<div class="evt"><div class="t"><b>${fmtT(e.time)} · ${EVT[e.kind]}</b>${e.text?SEP+esc(e.text):''}</div><button class="ico" data-ee="${e.id}" aria-label="${T('Modifier','Изменить')}">${ic.pen}</button><button class="ico del" data-de="${e.id}" aria-label="${T('Supprimer','Удалить')}">${ic.del}</button></div>`;
 function dayBody(){
@@ -1808,7 +1807,7 @@ function aide(){
    <li>Une valeur fausse sur l'emballage ? Dans le pavé, le petit crayon corrige les valeurs de l'aliment.</li>
    <li><b>Repas types</b> : les repas que vous mangez souvent, qui servent de base. Composez-le une fois dans Mon repas, puis « ☆ Garder comme repas type ». Ensuite, Mon repas › Repas types ajoute ses aliments au repas, que vous complétez : le repas type, lui, ne change pas.</li>
    <li><b>Une note</b> (si la case Notes personnelles du profil est cochée) : quelques mots datés, hors calcul (« 2 h de vélo », « un peu de fièvre »). <b>Mon poids</b> : au réveil, après avoir dormi normalement, à jeun. <b>Lever</b> et <b>Coucher</b> : si la case Sommeil du profil est cochée.</li>
-   <li><b>Gérer mes aliments</b> (en bas de Noter) : créer un aliment ou une préparation (recette maison), corriger une fiche, compléter un nutriment manquant (« À compléter »), archiver un aliment que vous n'utilisez plus (bouton « Archiver » sur sa fiche ; il reste dans « Archivés »), modifier ou supprimer un repas type (« Repas types » dans la liste du haut).</li></ul>
+   <li><b>Mes aliments</b> (dans Noter) : créer un aliment ou une préparation (recette maison), corriger une fiche, compléter un nutriment manquant (« À compléter »), archiver un aliment que vous n'utilisez plus (bouton « Archiver » sur sa fiche ; il reste dans « Archivés »), modifier ou supprimer un repas type (« Repas types » dans la liste du haut).</li></ul>
    <h3>Mon suivi</h3><ul style="padding-left:18px">
    <li><b>Jour</b> : vos repas, notes, pesées, lever et coucher dans l'ordre de l'heure, avec le total. Le crayon corrige, la corbeille supprime. Touchez la date pour ouvrir le calendrier.</li>
    <li><b>Semaine</b> : les calories de chaque jour et les moyennes ; touchez un jour pour l'ouvrir.</li>
