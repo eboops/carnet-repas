@@ -6,5 +6,6 @@ Prototype HTML d'une future application Android.
 
 - Prototype en ligne : https://eboops.github.io/carnet-repas/
 - Dépôt : https://github.com/eboops/carnet-repas
+- Deuxième prototype, saisie dictée (essai) : https://eboops.github.io/carnet-repas/dictee/
 
 Les données restent dans le navigateur de l'appareil. Effacer les données du navigateur efface aussi le carnet : faites régulièrement une sauvegarde dans un fichier (page Sauvegarde).
