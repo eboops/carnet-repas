@@ -49,8 +49,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f);font-si
 #app{max-width:480px;margin:0 auto;min-height:100%;padding:0 16px 24px}
 #app.full{height:100dvh;min-height:0;display:flex;flex-direction:column;padding-bottom:0}
 /* 2/12 (responsable) : le titre de la page, centré, sur sa propre ligne au-dessus des boutons (à droite des boutons, on le prenait pour un bouton) */
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 0 8px;position:sticky;top:0;background:var(--bg);z-index:5}
-.top h1{font-size:1.3rem;margin:0 0 8px;flex:0 0 100%;order:-1;text-align:center}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 0 18px;position:sticky;top:0;background:var(--bg);z-index:5}
+.top h1{font-size:1.3rem;margin:0 0 16px;flex:0 0 100%;order:-1;text-align:center}
 .back{border:1px solid var(--line);background:var(--surface);color:var(--accent);font:inherit;font-weight:700;font-size:.9rem;line-height:1;cursor:pointer;padding:7px 12px 7px 8px;border-radius:999px;display:flex;align-items:center;gap:4px;flex:none}
 .back b{font-size:1.35rem;line-height:.8;margin-top:-2px}
 .jumpb{padding:6px 11px 6px 8px;gap:5px}
@@ -729,8 +729,8 @@ function menu(){
   app.className='';
   const p=S.profile,row=(id,label,n,fx)=>`<div class="row${fx?' fx':''}" id="${id}"><div class="main"><span class="name">${label}</span></div><span class="kc">${n!=null?n+' ':''}›</span></div>`;
   app.innerHTML=top(T('Noter','Записать'))+`
-   <div class="list menu">${row('mRepas',T('Un repas','Un repas'))}${row('mAlim',T('Mes aliments','Мои продукты'))}${row('mPrep',T('Une préparation','Une préparation'))}${p.notes?row('mNote',T('Une note','Заметка')):''}${row('mPoids',T('Mon poids','Мой вес'))}${p.sommeil?row('mLever',T('Lever','Подъём'))+row('mCoucher',T('Coucher','Отбой')):''}</div>`;
-  /* 2/12 (responsable) : une seule liste, toutes les lignes pareilles (plus de cadre vert ni de lien souligné) ; Mes aliments en deuxième */
+   <div class="list menu">${row('mRepas',T('Un repas','Un repas'))}${row('mPrep',T('Une préparation','Une préparation'))}${row('mAlim',T('Mes aliments','Мои продукты'))}${p.notes?row('mNote',T('Une note','Заметка')):''}${row('mPoids',T('Mon poids','Мой вес'))}${p.sommeil?row('mLever',T('Lever','Подъём'))+row('mCoucher',T('Coucher','Отбой')):''}</div>`;
+  /* 2/12 (responsable) : une seule liste, toutes les lignes pareilles (plus de cadre vert ni de lien souligné) ; Un repas et Une préparation (pages jumelles) se suivent, puis Mes aliments (page où l'on corrige, rarement ouverte) */
   bind();
   $('#mRepas').onclick=()=>startNoter();
   $('#mPrep').onclick=()=>{draft=loadPrep();noterSel={ctx:'noter',v:'root',search:false,q:''};go('noter')};
