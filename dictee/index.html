@@ -1052,10 +1052,16 @@ function drawBasket(){
   /* deuxième prototype : à la racine de Mon repas, les lignes dictées SONT le repas ; le panier ne garde que le total et Enregistrer */
   const dict=noterSel.v==='root'&&!noterSel.search;b.classList.toggle('dict',dict);
   if(dict){const np=pendN(d.items);
+    /* étape 5 : « Garder comme préparation » quand toutes les lignes sont complètes (la recette ne doit perdre aucun ingrédient) */
+    const allOk=!d.editId&&d.items.length&&d.items.every(l=>food(l.foodId)&&l.g!=null);
     b.innerHTML=`<div class="bh"><b>${T('Repas en cours','Текущий приём пищи')}${d.items.length?' · '+d.items.length:''}</b>${d.items.some(l=>food(l.foodId)&&l.g!=null)?'<button class="lnk" id="keepType">'+T('☆ Garder comme repas type','☆ Сохранить как типовое меню')+'</button>':''}</div>
+     ${allOk?`<div class="bh"><span></span><button class="lnk" id="keepPrep">${T('Garder comme préparation','Garder comme préparation')}</button></div>`:''}
      ${np?`<div class="pendnote">${pendTxt(np)}${T(' : total partiel',' : total partiel')}</div>`:''}
      <div class="foot"><div class="tot"><span class="k">${nf(t.k)}${np?'*':''} ${KCAL}</span>${TR().map(k=>`<span style="color:var(--${k})">${sumTxt(d.items,k)}</span>`).join('')}</div><button class="btn" id="saveMeal" ${d.items.length?'':'disabled'}>${d.editId?T('Enregistrer','Сохранить'):T('Enregistrer le repas','Сохранить')}</button></div>`;
     const kt=$('#keepType');if(kt)kt.onclick=()=>askText(T('Garder comme repas type','Сохранить как типовое меню'),'',T('Garder','Сохранить'),n=>(adoptRc(d.items),saveModel(n,d.items.filter(l=>food(l.foodId)&&l.g!=null).map(l=>({foodId:l.foodId,g:l.g})))),T('ex. Petit-déj habituel','напр. Обычный завтрак'));
+    /* les lignes dictées deviennent les ingrédients d'une préparation : la fiche habituelle s'ouvre, remplie ; enregistrée, le repas en cours est vidé */
+    const kp=$('#keepPrep');if(kp)kp.onclick=()=>{stopDictee();adoptRc(d.items);
+      go('fiche',{editFood:null,returnTo:'noter',presetCat:null,prefill:'',fromPend:null,prepItems:d.items.map(l=>({foodId:l.foodId,g:l.g}))})};
     $('#saveMeal').onclick=()=>{
       if(!d.items.length)return;stopDictee();
       const nq=d.items.findIndex(l=>food(l.foodId)&&l.g==null);
@@ -1164,6 +1170,10 @@ function openFiche(){
     isPrep:!!f.recette,rec:f.recette?f.recette.items.map(l=>{const c={...l,n:{...(l.n||{})}},src=food(l.foodId);
       if(src){if(c.prot==null&&src.prot!=null)c.prot=src.prot;NKEYS.forEach(k=>{if(k!=='prot'&&c.n[k]==null&&nget(src,k)!=null)c.n[k]=nget(src,k)})}return c}):[],poids:f.recette?f.recette.poids:null,parts:f.recette?f.recette.n:null};
   else fd={nom:state.prefill?state.prefill.charAt(0).toUpperCase()+state.prefill.slice(1):'',cat:state.presetCat||null,kcal:null,prot:null,n:{},portion:null,portionNom:'',isPrep:false,rec:[],poids:null,parts:null};
+  /* préparation dictée (étape 5) : ingrédients repris des lignes de Mon repas */
+  if(!f&&state.prepItems){fd.isPrep=true;fd.rec=state.prepItems.filter(l=>food(l.foodId)).map(l=>({...ingCopy(food(l.foodId)),g:l.g}));state.fromDraftPrep=true}
+  else if(!f)state.fromDraftPrep=false;
+  state.prepItems=null;
   fiche();
 }
 const recSum=()=>fd.rec.reduce((a,l)=>{a.k+=l.kcal*l.g/100;a.g+=l.g;return a},{k:0,g:0});
@@ -1240,7 +1250,9 @@ function fiche(){
       save();
       /* deuxième prototype : aliment créé depuis une ligne à compléter → cette ligne devient l'aliment (Mon repas l'a peut-être déjà reconnu en se rouvrant) */
       const fp=state.fromPend;state.fromPend=null;
-      if(state.returnTo==='noter'&&fp!=null){navBack(()=>{if(!draft)return;toast(T('« '+nom+' » créé.','«'+nom+'» создан.'));
+      const fdp=!f&&fd.isPrep&&state.fromDraftPrep;state.fromDraftPrep=false;
+      if(state.returnTo==='noter'&&fdp){navBack(()=>{toast(T('« '+nom+' » créé.','«'+nom+'» создан.'));if(!draft)return;draft.items=[];clearDraft();fillNoterList();drawBasket()})}
+      else if(state.returnTo==='noter'&&fp!=null){navBack(()=>{if(!draft)return;toast(T('« '+nom+' » créé.','«'+nom+'» создан.'));
         const l=draft.items[fp];
         if(isPend(l)){const p=parseLine(l.pend.dit||l.pend.nom),q=gramsFor(food(id),p),it={foodId:id,g:q.g!=null?q.g:l.g!=null?l.g:null};if(keyOf(l.pend.nom)!==keyOf(nom))it.dit=l.pend.nom;draft.items[fp]=it;saveDraft();fillNoterList();drawBasket()}
         if(draft.items[fp]&&draft.items[fp].foodId===id&&draft.items[fp].g==null)qtyLine(fp)})}
