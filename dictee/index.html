@@ -922,7 +922,7 @@ function cqSearch(q){
 function pendSheet(i){
   const l=draft.items[i];if(!l)return;
   const bg=overlay('',`<div class="sheet"><h3>${esc(cap(l.pend.nom))}</h3>
-    <div class="muted">${T('Absent de vos aliments. Choisissez-le dans la table Ciqual :','Absent de vos aliments. Choisissez-le dans la table Ciqual :')}</div>
+    <div class="muted">${T('Absent de vos aliments. Choisissez-le dans la table des aliments de l\'application :','Absent de vos aliments. Choisissez-le dans la table des aliments de l\'application :')}</div>
     <input id="cqq" value="${esc(l.pend.nom)}" autocomplete="off" maxlength="60" style="margin:10px 0 8px">
     <div class="list" id="cqr"></div>
     <div class="list" style="margin-top:12px">
@@ -931,7 +931,7 @@ function pendSheet(i){
       <div class="row one"><div class="main" data-pa="t"><span class="name">${T('Taper au clavier','Taper au clavier')}</span></div></div></div></div>`);
   const inp=bg.querySelector('#cqq'),box=bg.querySelector('#cqr');let res=[];
   const draw=()=>{res=cqSearch(inp.value);
-    box.innerHTML=res==null?`<div class="row muted">${T('La table Ciqual n\'est pas chargée : vérifiez la connexion.','La table Ciqual n\'est pas chargée : vérifiez la connexion.')}</div>`
+    box.innerHTML=res==null?`<div class="row muted">${T('La table des aliments n\'est pas chargée : vérifiez la connexion.','La table des aliments n\'est pas chargée : vérifiez la connexion.')}</div>`
       :!res.length?`<div class="row muted">${T('Rien trouvé : changez les mots, ou créez l\'aliment d\'après l\'emballage.','Rien trouvé : changez les mots, ou créez l\'aliment d\'après l\'emballage.')}</div>`
       :res.map((r,k)=>`<div class="row one"><div class="main" data-cq="${k}"><span class="name">${esc(r[0])}</span></div><span class="kc">${nf(r[3])} ${KCAL}</span></div>`).join('');
     box.querySelectorAll('[data-cq]').forEach(x=>x.onclick=()=>{bg.remove();fromCiqual(res[+x.dataset.cq],i)})};
@@ -1191,7 +1191,7 @@ function fiche(){
   ${f?'':`<div class="seg"><button data-p="0" aria-pressed="${!fd.isPrep}">${T('Aliment simple','Продукт')}</button><button data-p="1" aria-pressed="${fd.isPrep}">${T('Préparation','Домашнее блюдо')}</button></div>`}
   <label for="fn">${T('Nom','Название')}</label><input id="fn" value="${esc(fd.nom)}" placeholder="${fd.isPrep?T('ex. Yaourt maison','напр. Домашний йогурт'):T('ex. Comté','напр. Творог 5 %')}" autocomplete="off" maxlength="60">
   ${fd.isPrep?'':`<label>${T('Catégorie','Категория')}</label><button class="field ${fd.cat?'':'empty'}" id="fc">${fd.cat?esc(fd.cat):T('Choisissez une catégorie','Выберите категорию')}<span class="chev">▼</span></button>`}
-  ${f&&f.ciq&&!fd.isPrep?`<div class="muted" style="margin-top:8px">${T('Valeurs : table Ciqual (ANSES)','Valeurs : table Ciqual (ANSES)')}${f.ciqNom?' · '+esc(f.ciqNom):''}</div>`:''}
+  ${f&&f.ciq&&!fd.isPrep?`<div class="muted" style="margin-top:8px">${T('Valeurs : table des aliments de l\'application','Valeurs : table des aliments de l\'application')}${f.ciqNom?' · '+esc(f.ciqNom):''}</div>`:''}
   ${fd.isPrep?prepHtml:`<div class="grid2"><div><label>${T('Calories','Калории')} ${P100}</label>${nfield('fk',fd.kcal,KCAL,FILL)}</div>${TR().map(k=>`<div><label>${NUTS[k].label} ${P100}</label>${nfield('fn_'+k,k==='prot'?fd.prot:(fd.n[k]==null?null:fd.n[k]),NUTS[k].unit,FILL)}</div>`).join('')}</div>
   <div class="grid2"><div><label>${T('Portion (facultatif)','Порция (необязательно)')}</label>${nfield('fpo',fd.portion,T('g','г'),'—')}</div><div><label for="fpn">${T('Nom de la portion','Название порции')}</label><input id="fpn" value="${esc(fd.portionNom||'')}" placeholder="${T('ex. tranche','напр. ломтик')}" autocomplete="off" maxlength="40"></div></div>`}
   ${f?`<div class="grid3" style="margin-top:16px"><button class="btn ghost" id="fx">${T('Annuler','Отмена')}</button><button class="btn warn" id="fdel">${T('Supprimer','Удалить')}</button><button class="btn" id="fs">${T('Enregistrer','Сохранить')}</button></div>
@@ -1808,6 +1808,7 @@ function aide(){
    <div class="ttl"><h2>${APPL}</h2><p>${T('Version du '+vd,'Версия от '+vd)}</p></div>
    <div class="arow off"><svg viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="12" fill="var(--accent)"/><path d="M15 41 C15 25 25 15 42 14 C42 31 33 41 17 41 Z" fill="#fff"/><path d="M17 40 C23 32 29 26 36 20" stroke="var(--accent)" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><div><b>${T('Notez cette application','Оцените приложение')}</b><small>${T('Après la publication sur le Play Store','После публикации в Play Маркете')}</small></div></div>
    <div class="arow off"><svg viewBox="0 0 56 56" aria-hidden="true"><path d="M28 4 L48 11 V27 C48 40 39 49 28 53 C17 49 8 40 8 27 V11 Z" fill="#5BC0EB"/><circle cx="26" cy="27" r="9" fill="none" stroke="#fff" stroke-width="5"/><path d="M32.5 33.5 L40 41" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg><div><b>${T('Politique de confidentialité','Политика конфиденциальности')}</b><small>${T('Bientôt','Скоро')}</small></div></div>
+   <p class="ctxt muted">${T('Les valeurs nutritionnelles des aliments proposés par l\'application viennent de la table Ciqual 2025 de l\'Anses (Agence nationale de sécurité sanitaire de l\'alimentation) : ciqual.anses.fr.','Les valeurs nutritionnelles des aliments proposés par l\'application viennent de la table Ciqual 2025 de l\'Anses (Agence nationale de sécurité sanitaire de l\'alimentation) : ciqual.anses.fr.')}</p>
    <div class="grow"></div>
    <h3>${T('Nous contacter :','Связаться с нами:')}</h3>
    <p class="ctxt">${T(`Nous sommes à votre écoute${nom?', '+nom:''}. Si vous avez des questions, des remarques ou des suggestions, vous pouvez nous envoyer un email en cliquant sur l'adresse ci-dessous :`,`${nom?nom+', мы':'Мы'} всегда рады вас выслушать. Если у вас есть вопросы, комментарии или предложения, вы можете отправить нам электронное письмо, нажав на адрес ниже:`)}</p>${CONTACT}</div>`;
